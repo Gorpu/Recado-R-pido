@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Combraca — Documentação da API</title>
+  <link rel="stylesheet" href="swagger-ui/swagger-ui.css">
+  <style>
+    body { margin: 0; background: #fafafa; color: #263238; font-family: system-ui, sans-serif; }
+    header { padding: 24px max(20px, calc((100% - 1460px) / 2)); background: #132f3b; color: white; }
+    header h1 { margin: 0 0 8px; font-size: 24px; }
+    header p { margin: 8px 0; line-height: 1.5; }
+    header a { color: #b4eddb; }
+    #load-error { padding: 20px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Combraca API</h1>
+    <p>Consulte o contrato e experimente mensagens, documentos e acompanhamento de envios.</p>
+    <p>Documentação pública, sem login. Os botões de execução enviam mensagens e arquivos reais pelo WhatsApp.</p>
+    <p>Após uma resposta 202 ou 428, consulte o mesmo <code>request_id</code>.
+      Não repita o POST após um timeout.</p>
+    <a href="./openapi.json">Baixar contrato OpenAPI</a>
+  </header>
+  <p id="load-error">Carregando a documentação…</p>
+  <p id="abrir-servidor" hidden><a href="http://127.0.0.1:5000/swweger.html">Abrir Swagger na API local</a> (ou use o endereço e a porta do servidor configurado).</p>
+  <div id="swagger-ui"></div>
+  <script src="swagger-ui/swagger-ui-bundle.js"></script>
+  <script>
+    function iniciarDocumentacao() {
+      if (location.protocol === 'file:') return abrirNoServidor();
+      if (typeof SwaggerUIBundle === 'undefined') return falha('Falha ao carregar os recursos locais do Swagger UI.');
+      carregarContrato();
+    }
+    async function carregarContrato() {
+      try {
+        const response = await fetch('./openapi.json', { cache: 'no-store' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        mostrarContrato(await response.json());
+      } catch (error) {
+        falha('Não foi possível carregar as rotas: ' + error.message);
+      }
+    }
+    function mostrarContrato(spec) {
+      document.getElementById('load-error').hidden = true;
+      SwaggerUIBundle({
+        spec: spec,
+        dom_id: '#swagger-ui',
+        deepLinking: true,
+        persistAuthorization: false,
+        validatorUrl: null
+      });
+    }
+    function falha(message) {
+      const status = document.getElementById('load-error');
+      status.hidden = false;
+      status.textContent = message;
+    }
+    function abrirNoServidor() {
+      falha('Abra esta página pela API em execução para carregar as rotas.');
+      document.getElementById('abrir-servidor').hidden = false;
+    }
+    window.addEventListener('load', iniciarDocumentacao);
+  </script>
+</body>
+</html>
