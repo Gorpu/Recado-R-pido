@@ -3,8 +3,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 
-login_remoto = ContextVar('combraca_login_remoto', default=None)
-perfil_remoto = ContextVar('combraca_perfil_remoto', default=None)
+login_remoto = ContextVar('recado_rapido_login_remoto', default=None)
+perfil_remoto = ContextVar('recado_rapido_perfil_remoto', default=None)
 
 
 @contextmanager

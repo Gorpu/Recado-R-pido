@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101b2d">
-  <title>Painel de envios | Combraca</title>
+  <title>Painel de envios | Recado Rápido</title>
   <style>
     :root{color-scheme:light;--ink:#17243a;--muted:#758198;--line:#e6eaf0;--blue:#2768d8;--green:#16875b;--red:#c44343;--amber:#b7780b;--navy:#101b2d}
     *{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -279,7 +279,7 @@
     document.querySelectorAll('.page-view').forEach(section => { section.hidden = section.id !== `page-${name}`; });
     $('page-title').textContent = views[name][0];
     $('page-subtitle').textContent = views[name][1];
-    document.title = `${views[name][0]} | Combraca`;
+    document.title = `${views[name][0]} | Recado Rápido`;
   }
 
   function render() {

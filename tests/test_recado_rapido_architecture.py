@@ -8,10 +8,10 @@ from unittest.mock import MagicMock, patch
 
 from werkzeug.datastructures import FileStorage
 
-from combraca.app.infrastructure.documentos import preparar_documento
-from combraca.app.infrastructure.web_tool import WebTool
-from combraca.app.service.envio_service import ServicoEnvio
-from combraca.app.service.validacao import parametros, segundos
+from app.infrastructure.documentos import preparar_documento
+from app.infrastructure.web_tool import WebTool
+from app.service.envio_service import ServicoEnvio
+from app.service.validacao import parametros, segundos
 
 
 class ValidacaoTests(unittest.TestCase):
@@ -108,7 +108,7 @@ class WebToolCallbackTests(unittest.TestCase):
         stages = []
         with patch.object(WebTool, 'abrir_whatsapp', side_effect=lambda **_: nullcontext(self.page)), \
              patch.object(WebTool, 'abrir_conversa') as abrir_conversa, \
-             patch('combraca.app.infrastructure.web_tool.time.sleep'):
+             patch('app.infrastructure.web_tool.time.sleep'):
             sent = WebTool.sender_to_whatsapp_messager(
                 '5511999999999', 'Olá', 'Cliente', window_time=0,
                 progress_callback=stages.append,
@@ -137,7 +137,7 @@ class WebToolCallbackTests(unittest.TestCase):
             with patch.object(WebTool, 'abrir_whatsapp', side_effect=lambda **_: nullcontext(self.page)), \
                  patch.object(WebTool, 'abrir_conversa') as abrir_conversa, \
                  patch.object(WebTool, 'enviar_arquivos_conversa', side_effect=send_files), \
-                 patch('combraca.app.infrastructure.web_tool.time.sleep'):
+                 patch('app.infrastructure.web_tool.time.sleep'):
                 sent = WebTool.sender_to_whatsapp_document(
                     '5511999999999', str(document), 'Cliente', window_time=0,
                     progress_callback=stages.append,

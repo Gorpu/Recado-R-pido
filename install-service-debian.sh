@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SERVICE_NAME="combraca"
+SERVICE_NAME="recado_rapido"
 UNIT_PATH="/etc/systemd/system/${SERVICE_NAME}.service"
-INSTALL_DIR="/opt/Combraca"
-INSTALL_BINARY="${INSTALL_DIR}/Combraca"
+INSTALL_DIR="/opt/RecadoRapido"
+INSTALL_BINARY="${INSTALL_DIR}/RecadoRapido"
 INSTALL_CONFIG="${INSTALL_DIR}/config.yaml"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-SOURCE_BINARY="${SCRIPT_DIR}/Combraca"
+SOURCE_BINARY="${SCRIPT_DIR}/RecadoRapido"
 SOURCE_CONFIG="${SCRIPT_DIR}/config.yaml"
 
 usage() {
     cat <<'EOF'
 Uso: sudo ./install-service-debian.sh [--user USUARIO]
 
-Instala o executável Combraca que está ao lado deste instalador em
-/opt/Combraca/Combraca e configura o serviço systemd com esse binário.
-O config.yaml deve estar ao lado do instalador ou já existir em /opt/Combraca.
+Instala o executável RecadoRapido que está ao lado deste instalador em
+/opt/RecadoRapido/RecadoRapido e configura o serviço systemd com esse binário.
+O config.yaml deve estar ao lado do instalador ou já existir em /opt/RecadoRapido.
 Por padrão, usa o usuário que chamou sudo.
 EOF
 }
@@ -52,7 +52,7 @@ id "$SERVICE_USER" >/dev/null 2>&1 || fail "Usuário não encontrado: $SERVICE_U
 command -v systemctl >/dev/null 2>&1 || fail 'systemctl não está disponível.'
 command -v runuser >/dev/null 2>&1 || fail 'runuser não está disponível.'
 [[ -x "$SOURCE_BINARY" || -x "$INSTALL_BINARY" ]] \
-    || fail "Executável Combraca não encontrado ao lado do instalador nem em ${INSTALL_BINARY}."
+    || fail "Executável RecadoRapido não encontrado ao lado do instalador nem em ${INSTALL_BINARY}."
 [[ -f "$SOURCE_CONFIG" || -f "$INSTALL_CONFIG" ]] \
     || fail "config.yaml não encontrado. Coloque-o ao lado do instalador ou em ${INSTALL_CONFIG}."
 
@@ -94,7 +94,7 @@ trap 'rm -f "$TEMP_UNIT"' EXIT
 {
     cat <<EOF
 [Unit]
-Description=Combraca API
+Description=Recado Rápido API
 Wants=network-online.target
 After=network-online.target
 

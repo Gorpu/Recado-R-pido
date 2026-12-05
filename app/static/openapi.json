@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "Combraca API",
+    "title": "Recado Rápido API",
     "version": "1.0.0",
     "description": "Transporte de mensagens e documentos pelo WhatsApp, acompanhamento do painel e operações de banco. A documentação é pública. As rotas /database exigem Bearer token; as demais operações aceitam Bearer quando o servidor configura token. As rotas /v2 permitem selecionar o banco por headers, sem expor credenciais na resposta. Após HTTP 202 ou 428, consulte GET /envios/{request_id}; o envio original continua após o login, sem novo POST."
   },
@@ -867,7 +867,7 @@
         "responses": {
           "200": {"description": "Lista de entidades."},
           "401": {"description": "Bearer token inválido."},
-          "503": {"description": "Configure combraca_api.token."}
+          "503": {"description": "Configure recado_rapido_api.token."}
         }
       },
       "post": {
@@ -883,7 +883,7 @@
           "201": {"description": "Entidade criada."},
           "400": {"description": "Payload inválido."},
           "401": {"description": "Bearer token inválido."},
-          "503": {"description": "Configure combraca_api.token."}
+          "503": {"description": "Configure recado_rapido_api.token."}
         }
       }
     },
@@ -902,7 +902,7 @@
         "summary": "Buscar entidade por ID (findById)",
         "operationId": "databaseFindById",
         "security": [{"bearerAuth": []}],
-        "responses": {"200": {"description": "Entidade encontrada."}, "404": {"description": "Não encontrada."}, "401": {"description": "Bearer token inválido."}, "503": {"description": "Configure combraca_api.token."}}
+        "responses": {"200": {"description": "Entidade encontrada."}, "404": {"description": "Não encontrada."}, "401": {"description": "Bearer token inválido."}, "503": {"description": "Configure recado_rapido_api.token."}}
       },
       "put": {
         "tags": ["Banco de dados"],
@@ -910,14 +910,14 @@
         "operationId": "databaseUpdate",
         "security": [{"bearerAuth": []}],
         "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DatabaseEntity"}}}},
-        "responses": {"200": {"description": "Entidade atualizada."}, "400": {"description": "Payload inválido."}, "404": {"description": "Não encontrada."}, "401": {"description": "Bearer token inválido."}, "503": {"description": "Configure combraca_api.token."}}
+        "responses": {"200": {"description": "Entidade atualizada."}, "400": {"description": "Payload inválido."}, "404": {"description": "Não encontrada."}, "401": {"description": "Bearer token inválido."}, "503": {"description": "Configure recado_rapido_api.token."}}
       },
       "delete": {
         "tags": ["Banco de dados"],
         "summary": "Excluir entidade",
         "operationId": "databaseDelete",
         "security": [{"bearerAuth": []}],
-        "responses": {"200": {"description": "Entidade excluída."}, "400": {"description": "Exclusão impedida por vínculos."}, "404": {"description": "Não encontrada."}, "401": {"description": "Bearer token inválido."}, "503": {"description": "Configure combraca_api.token."}}
+        "responses": {"200": {"description": "Entidade excluída."}, "400": {"description": "Exclusão impedida por vínculos."}, "404": {"description": "Não encontrada."}, "401": {"description": "Bearer token inválido."}, "503": {"description": "Configure recado_rapido_api.token."}}
       }
     }
   },
@@ -936,7 +936,7 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Obrigatório nas rotas /database. Também protege as demais operações quando combraca_api.token estiver configurado."
+        "description": "Obrigatório nas rotas /database. Também protege as demais operações quando recado_rapido_api.token estiver configurado."
       }
     },
     "schemas": {

@@ -10,7 +10,7 @@ from ..config.documentacao import contrato
 
 
 def servico():
-    return current_app.extensions['combraca_servico']
+    return current_app.extensions['recado_rapido_servico']
 
 
 def resposta(result):
@@ -64,7 +64,7 @@ def openapi():
 
 def criar_rotas():
     assets = Path(__file__).resolve().parents[1] / 'static' / 'swagger-ui'
-    routes = Blueprint('combraca', __name__, static_folder=str(assets), static_url_path='/swagger-ui')
+    routes = Blueprint('recado_rapido', __name__, static_folder=str(assets), static_url_path='/swagger-ui')
     routes.add_url_rule('/health', view_func=health)
     routes.add_url_rule('/mensagens', view_func=mensagem, methods=['POST'])
     routes.add_url_rule('/documentos', view_func=documento, methods=['POST'])

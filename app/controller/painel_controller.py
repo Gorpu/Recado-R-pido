@@ -22,9 +22,9 @@ def _record_json(record):
 
 
 def _snapshot():
-    repository = current_app.extensions['combraca_envios_whatsapp']
-    events = current_app.extensions['combraca_painel_events']
-    boletos = current_app.extensions['combraca_boletos_enviados']
+    repository = current_app.extensions['recado_rapido_envios_whatsapp']
+    events = current_app.extensions['recado_rapido_painel_events']
+    boletos = current_app.extensions['recado_rapido_boletos_enviados']
     try:
         envios = [_record_json(row) for row in repository.recentes()]
     except ValueError:
@@ -90,7 +90,7 @@ def _event_stream(client, initial):
         while True:
             yield _wait_for_event(client)
     finally:
-        current_app.extensions['combraca_painel_events'].unsubscribe(client)
+        current_app.extensions['recado_rapido_painel_events'].unsubscribe(client)
 
 
 def _wait_for_event(client):
@@ -102,7 +102,7 @@ def _wait_for_event(client):
 
 
 def eventos():
-    hub = current_app.extensions['combraca_painel_events']
+    hub = current_app.extensions['recado_rapido_painel_events']
     client = hub.subscribe()
     if client is None:
         return jsonify(error='Limite de conexões do painel atingido.'), 503

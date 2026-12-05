@@ -1,1 +1,1 @@
-"""Componentes da aplicação Combraca."""
+"""Componentes da aplicação Recado Rápido."""

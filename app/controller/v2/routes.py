@@ -79,7 +79,7 @@ def _window_time_from_headers():
 
 
 def _base_settings():
-    base = current_app.extensions['combraca_servico'].settings.copy()
+    base = current_app.extensions['recado_rapido_servico'].settings.copy()
     database = _database_from_headers()
     if database is not None:
         base['database'] = database
@@ -90,17 +90,17 @@ def _base_settings():
 
 
 def _service_for_settings(settings):
-    default_service = current_app.extensions['combraca_servico']
+    default_service = current_app.extensions['recado_rapido_servico']
     if not settings.get('database'):
         return default_service
     database = DataBase(settings)
     repository = EnviosWhatsappRepository(database)
     envios = Envios(
-        login_timeout=float(default_service.settings.get('combraca_api', {}).get('login_timeout', 300)),
+        login_timeout=float(default_service.settings.get('recado_rapido_api', {}).get('login_timeout', 300)),
         login_context=acompanhar_login,
         profile_context=acompanhar_perfil,
         repository=repository,
-        events=current_app.extensions.get('combraca_painel_events'),
+        events=current_app.extensions.get('recado_rapido_painel_events'),
     )
     return ServicoEnvio(settings, envios, default_service.navegador)
 

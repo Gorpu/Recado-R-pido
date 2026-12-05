@@ -25,7 +25,7 @@ class Envios:
         self._condition = Condition()
         self._jobs = {}
         self._queue = Queue(maxsize=100)
-        self._worker = Thread(target=self._processar_fila, daemon=True, name='combraca-fila')
+        self._worker = Thread(target=self._processar_fila, daemon=True, name='recado_rapido-fila')
         self._worker.start()
 
     def iniciar(self, action, cleanup=None, metadata=None, report_progress=False):
@@ -124,7 +124,7 @@ class Envios:
         try:
             return self._resultado(job, action, report_progress)
         except Exception:
-            logging.getLogger(__name__).exception('Falha no envio Combraca')
+            logging.getLogger(__name__).exception('Falha no envio Recado Rápido')
             return self._falha('Falha no envio. Consulte o log do servidor.')
 
     def _processar_fila(self):
@@ -166,7 +166,7 @@ class Envios:
                 cleanup()
             return result
         except Exception:
-            logging.getLogger(__name__).exception('Falha na limpeza do envio Combraca')
+            logging.getLogger(__name__).exception('Falha na limpeza do envio Recado Rápido')
             return self._falha('Falha no envio. Consulte o log do servidor.')
 
     def _alterar_status(self, job, status, result=None):

@@ -10,7 +10,7 @@ from werkzeug.exceptions import HTTPException
 from ..data.database import DataBase
 
 DOCUMENTACAO_PUBLICA = {
-    'combraca.documentacao', 'combraca.openapi', 'combraca.static', 'painel.pagina',
+    'recado_rapido.documentacao', 'recado_rapido.openapi', 'recado_rapido.static', 'painel.pagina',
     'painel.login', 'painel.logout', 'painel.usuario', 'painel.arte_etapa',
 }
 
@@ -23,8 +23,8 @@ def autenticar_usuario(codigo, senha, database=None):
     if codigo in (None, ''):
         raise ValueError('Informe o código do usuário.')
     settings = database or {}
-    if not settings and current_app and current_app.extensions.get('combraca_servico'):
-        settings = current_app.extensions['combraca_servico'].settings
+    if not settings and current_app and current_app.extensions.get('recado_rapido_servico'):
+        settings = current_app.extensions['recado_rapido_servico'].settings
     config = (settings or {}).get('database')
     if not isinstance(config, dict):
         raise ValueError('Banco de dados não configurado para autenticação do painel.')
@@ -90,7 +90,7 @@ def autenticar(token):
         return None
     sensitive = (request.endpoint or '').startswith(('database.', 'painel.'))
     if sensitive and request.endpoint not in DOCUMENTACAO_PUBLICA and not token:
-        return jsonify(error='Configure combraca_api.token para acessar o painel e os dados.'), 503
+        return jsonify(error='Configure recado_rapido_api.token para acessar o painel e os dados.'), 503
     provided = request.headers.get('Authorization', '').encode()
     if token and not hmac.compare_digest(provided, f'Bearer {token}'.encode()):
         return jsonify(error='Não autorizado.'), 401
@@ -127,7 +127,7 @@ def erro_validacao(error):
 
 
 def erro_interno(error):
-    current_app.logger.exception('Falha no envio Combraca')
+    current_app.logger.exception('Falha no envio Recado Rápido')
     return jsonify(error='Falha no envio. Consulte o log do servidor.'), 500
 
 

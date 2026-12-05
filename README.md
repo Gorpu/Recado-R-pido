@@ -1,12 +1,12 @@
-# Combraca API
+# Recado Rápido API
 
 ## Arquitetura do módulo
 
-A aplicação fica integralmente em `combraca/app`, com fábrica Flask e separação
+A aplicação fica integralmente em `app/`, com fábrica Flask e separação
 por responsabilidades inspirada em controllers e services do Spring Boot:
 
 ```text
-combraca/
+RecadoRapido/
   app/
     __init__.py          # expõe create_app para o Flask
     __main__.py          # inicialização do servidor Waitress
@@ -18,7 +18,7 @@ combraca/
     data/                # conexão, entidades, repositories e migrations MySQL
     use_cases/           # regras transacionais envolvendo múltiplas tabelas
     static/              # swweger.html, openapi.json e recursos locais do Swagger UI
-  __main__.py            # entrada python -m combraca
+  __main__.py            # entrada alternativa python __main__.py
   build_entry.py         # entrada e diagnóstico do executável
 ```
 
@@ -27,9 +27,8 @@ Fluxo de envio: `controller → service → infrastructure`. A persistência usa
 e use cases validam operações envolvendo mais de uma tabela. A fábrica injeta as
 dependências explicitamente. Services não importam Flask ou Playwright.
 
-A inicialização Flask também funciona com `flask --app combraca.app:create_app run`.
-Os imports da aplicação usam exclusivamente `combraca.app`; não há aliases dos
-caminhos antigos nem pastas reservadas sem implementação em uso.
+A inicialização Flask também funciona com `flask --app app:create_app run`.
+Os imports usam o pacote `app` a partir da raiz do repositório.
 Funções novas ou modificadas seguem o limite de oito linhas de regras de negócio;
 a automação legada foi movida sem uma reescrita de suas regras.
 
@@ -42,7 +41,7 @@ Com a API em execução, abra `http://127.0.0.1:5000/swweger.html` (ou o endere�
 e a porta configurados no servidor). O contrato está em `/openapi.json`.
 A documentação é pública e não contém o token configurado. Os endpoints de
 operação, inclusive `/health`, exigem Bearer quando há token configurado. As rotas
-`/database/*` sempre exigem `combraca_api.token`. O painel `/painel.html` e suas
+`/database/*` sempre exigem `recado_rapido_api.token`. O painel `/painel.html` e suas
 rotas de dados entram automaticamente sem token, mesmo quando os demais
 endpoints exigem autenticação. Como o painel expõe histórico e destinatários,
 publique-o somente em uma rede confiável ou limite o acesso por firewall.
@@ -65,11 +64,10 @@ a documentação não usa Jinja.
 Referências: [fábricas Flask](https://flask.palletsprojects.com/en/stable/patterns/appfactories/)
 e [Swagger UI](https://swagger.io/docs/open-source-tools/swagger-ui/usage/installation/).
 
-Testes unitários sem Chrome ou interface gráfica. Execute na pasta `combraca`,
-com a pasta pai no `PYTHONPATH`:
+Execute os testes unitários na raiz do repositório.
 
 ```sh
-PYTHONPATH=.. .venv-linux/bin/python -m unittest tests.test_combraca_architecture tests.test_combraca_api tests.test_combraca_database
+./.venv-linux/bin/python -m unittest discover -s tests
 ```
 
 Os testes cobrem validações, serviços, uploads e rotas HTTP. Eles não iniciam
@@ -88,11 +86,11 @@ Linux:
 
 Windows PowerShell:
 
-Na raiz que contém a pasta `combraca`:
+Na raiz do repositório:
 
 ```powershell
-.\.venv-windows\Scripts\python.exe -m pip install -r combraca/requirements.txt
-.\.venv-windows\Scripts\python.exe -m combraca
+.\.venv-windows\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv-windows\Scripts\python.exe -m app
 ```
 
 O serviço usa Flask com Waitress, um único processo e oito threads. A fila
@@ -105,25 +103,23 @@ No Linux, instale o PyInstaller no `.venv-linux` e gere o binário:
 
 ```sh
 ./.venv-linux/bin/python -m pip install pyinstaller -r requirements.txt
-./build-linux.sh
+bash build-linux.sh
 ```
 
-O resultado é a pasta `output/combraca-linux`, dentro da raiz do repositório, contendo `Combraca` em formato
-PyInstaller `one-file` e `install-service-debian.sh` lado a lado. O build valida o
-executável sem iniciar o Chrome ou enviar mensagens. Não copia o `config.yaml` para
-evitar distribuir credenciais; prepare essa configuração no servidor.
+O build gera `output/RecadoRapido-Linux/RecadoRapido` em formato PyInstaller
+`onefile` e executa o diagnóstico offline. O Jenkins arquiva apenas esse executável
+e limpa o workspace ao final. Prepare o `config.yaml` no servidor.
 
 ## Serviço systemd no Debian
 
-O pacote `output/combraca-linux` contém o executável `Combraca` e o instalador
-`install-service-debian.sh`. O instalador coloca o executável em
-`/opt/Combraca/Combraca` e registra `combraca.service` no systemd para iniciar
+O instalador `install-service-debian.sh` fica na raiz do repositório. Ele coloca o executável em
+`/opt/RecadoRapido/RecadoRapido` e registra `recado_rapido.service` no systemd para iniciar
 esse binário. O executável procura `config.yaml` ao lado dele.
 
 Copie o executável e o instalador juntos para o servidor, crie uma configuração
-`config.yaml` ao lado deles (ou previamente em `/opt/Combraca/config.yaml`) e
+`config.yaml` ao lado deles (ou previamente em `/opt/RecadoRapido/config.yaml`) e
 ajuste os caminhos do Chrome, perfil e banco para esse servidor. O instalador
-preserva uma configuração já existente em `/opt/Combraca`; se ainda não existir,
+preserva uma configuração já existente em `/opt/RecadoRapido`; se ainda não existir,
 copia a que estiver ao lado do instalador. Não coloque credenciais no pacote de
 build. Instale previamente um Chrome/Chromium compatível e `sudo`; Python e o
 ambiente virtual não são necessários no servidor. Execute na pasta do pacote:
@@ -132,23 +128,33 @@ ambiente virtual não são necessários no servidor. Execute na pasta do pacote:
 sudo bash ./install-service-debian.sh
 ```
 
-O instalador valida o binário, instala-o em `/opt/Combraca/Combraca` e remove a
+O instalador valida o binário, instala-o em `/opt/RecadoRapido/RecadoRapido` e remove a
 cópia de origem após iniciar o serviço com sucesso. Em reinstalações, se o binário
-já tiver sido movido, usa o que está em `/opt/Combraca/Combraca`. Por padrão, o
+já tiver sido movido, usa o que está em `/opt/RecadoRapido/RecadoRapido`. Por padrão, o
 serviço roda como o usuário que chamou `sudo`; use
 `sudo bash ./install-service-debian.sh --user USUARIO` para escolher outro. Esse
 usuário precisa conseguir ler a configuração e acessar o perfil persistente do
-navegador. O diretório `/opt/Combraca` e a configuração permanecem no servidor
+navegador. O diretório `/opt/RecadoRapido` e a configuração permanecem no servidor
 durante atualizações.
 
 Comandos de operação:
 
 ```sh
-sudo systemctl status combraca.service
-sudo journalctl -u combraca.service -f
-sudo systemctl restart combraca.service
-sudo systemctl stop combraca.service
+sudo systemctl status recado_rapido.service
+sudo journalctl -u recado_rapido.service -f
+sudo systemctl restart recado_rapido.service
+sudo systemctl stop recado_rapido.service
 ```
+
+### Atualização de uma instalação anterior
+
+Pare e desabilite a unit anterior antes de iniciar `recado_rapido.service`.
+Transfira o `config.yaml` e ajuste a chave da API para `recado_rapido_api`,
+preservando o token. Atualize também a chave do serviço para `recado_rapido`
+na configuração do cliente ERP.
+Se o banco já tiver um histórico de migrations, renomeie a tabela de histórico
+existente para `recado_rapido_schema_migrations` antes de iniciar a nova versão
+ou executar `--migrate`.
 
 ## Build do executável Windows
 
@@ -164,21 +170,21 @@ uv pip install -r requirements.txt 'pyinstaller>=6.21,<7'
 O wrapper executa `build.ps1` com suporte a caminhos UNC. Também é
 possível chamar o script diretamente pelo PowerShell com `-ExecutionPolicy Bypass`.
 O script usa a `.venv-win-python3-15` da raiz e gera
-`output/combraca/Combraca.exe`, com console para acompanhar os logs da API.
+`output/RecadoRapido-Windows/RecadoRapido.exe`, com console para acompanhar os logs da API.
 Inclui Flask, Waitress e o driver Playwright. O Chrome instalado continua
 necessário no servidor.
 
 O build valida o executável sem abrir navegador, acessar banco ou enviar mensagens.
 Somente depois publica o `.exe`. Copia `config.yaml` para a mesma pasta na primeira
 compilação; uma configuração já existente é preservada. Logs de compilação e
-diagnóstico ficam em `output/combraca/pyinstaller-build.log` e
-`output/combraca/build-self-test.log`. Nenhuma configuração ou sessão WhatsApp
+diagnóstico ficam em `output/RecadoRapido-Windows/pyinstaller-build.log` e
+`output/RecadoRapido-Windows/build-self-test.log`. Nenhuma configuração ou sessão WhatsApp
 é embutida no binário.
 
-Execute `Combraca.exe` para iniciar a API. Para repetir apenas o diagnóstico:
+Execute `RecadoRapido.exe` para iniciar a API. Para repetir apenas o diagnóstico:
 
 ```powershell
-.\output\combraca\Combraca.exe --build-self-test
+.\output\RecadoRapido-Windows\RecadoRapido.exe --build-self-test
 ```
 
 Configure o endereço do servidor em `web-services` no `config.json` do ERP:
@@ -186,7 +192,7 @@ Configure o endereço do servidor em `web-services` no `config.json` do ERP:
 ```json
 {
   "web-services": [
-    {"combraca": "http://192.168.100.50:5000"}
+    {"recado_rapido": "http://192.168.100.50:5000"}
   ]
 }
 ```
@@ -196,9 +202,9 @@ O cliente usa esse endereço para mensagens, arquivos e acompanhamento do QR.
 O arquivo é lido na raiz do projeto ou ao lado de `ComposeERP.exe`, independentemente
 do diretório de execução. Novos serviços podem ter suas próprias entradas nessa lista.
 Uma entrada ausente ou inválida gera erro de configuração; não há retorno automático
-para um Combraca local.
+para um serviço Recado Rápido local.
 
-No `config.yaml`, `combraca_api.host` e `port` definem onde o serviço escuta.
+No `config.yaml`, `recado_rapido_api.host` e `port` definem onde o serviço escuta.
 `token`, quando preenchido em ambos
 os computadores, é enviado em `Authorization: Bearer ...`. `timeout` é o limite
 de espera HTTP do cliente, em segundos; `max_upload_mb` limita uploads no servidor.
@@ -221,7 +227,7 @@ simbólicos necessários ao Chromium. A primeira execução nesse novo diretóri
 criará um perfil separado e poderá exigir novo login pelo QR code.
 Quando o WhatsApp estiver desconectado, o QR de autenticação aparece no ERP,
 inclusive com `headless_browser: true`. Não é necessário abrir uma janela do
-Chrome no computador do usuário. `combraca_api.login_timeout` define o tempo
+Chrome no computador do usuário. `recado_rapido_api.login_timeout` define o tempo
 para autenticar, em segundos (padrão: 300).
 
 O bloco `database` do YAML usa os campos `host`, `port`, `user`, `password` e
@@ -232,7 +238,7 @@ entre tabelas ficam em `app/use_cases/database.py`.
 
 As rotas CRUD `/database/boletos`, `/database/fornecedores`, `/database/mensagens`
 e `/database/notificacoes` oferecem `GET` (findAll), `GET /<id>` (findById),
-`POST`, `PUT /<id>` e `DELETE /<id>`. Configure `combraca_api.token` antes de
+`POST`, `PUT /<id>` e `DELETE /<id>`. Configure `recado_rapido_api.token` antes de
 usá-las: essas rotas sempre exigem Bearer token e respondem HTTP 503 quando ele
 não está configurado. A documentação Swagger continua pública.
 Os payloads usam os campos dos models em `app/data/entities.py`; o ID de
@@ -247,8 +253,8 @@ MySQL evita reaplicações e detecta alterações em migrations já aplicadas. O
 usuário do banco precisa de permissões de DDL (`CREATE`/`ALTER`); falhas impedem
 o startup, em vez de deixar o painel ou envios falharem depois. Faça backup e
 revise os SQLs antes da primeira inicialização. Para aplicação manual, use
-`PYTHONPATH=.. .venv-linux/bin/python -m combraca.app.data.migrate` na pasta
-`combraca` ou `Combraca --migrate` no executável.
+`./.venv-linux/bin/python -m app.data.migrate` na raiz do repositório ou
+`RecadoRapido --migrate` com o executável.
 
 Após aplicar automaticamente a migration 006, cada mensagem e arquivo aceito é gravado em
 `envios_whatsapp` antes de entrar na fila. O conteúdo de texto ou o nome do
@@ -298,12 +304,8 @@ Exemplo de documento:
 curl.exe http://servidor:5000/documentos -F "phone_no=+5511999999999" -F "contact_name=Cliente" -F "file=@boleto.pdf"
 ```
 
-O `WebTool` original está em `combraca/app/infrastructure/web_tool.py`, com os métodos de
-automação preservados. Em `app/tools/combraca`, os métodos de envio mantêm as
-assinaturas e o retorno booleano, delegando ao cliente HTTP. Os fluxos existentes
-de boletos, Pix e fila de recibos permanecem responsáveis pelas regras e pelo
-estado de envio. Instale `requests` no ambiente do ERP com
-`python -m pip install -r app/tools/combraca/requirements.txt`.
+A automação do navegador fica em `app/infrastructure/web_tool.py`. Os fluxos de
+boletos, Pix e fila de recibos usam o cliente HTTP no ERP.
 
 Uploads usam temporários isolados e nomes normalizados, conforme o mecanismo
 de [uploads do Flask](https://flask.palletsprojects.com/en/stable/patterns/fileuploads/).

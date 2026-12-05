@@ -6,10 +6,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $ProjectRoot = $PSScriptRoot
-$OutputDirectory = Join-Path $ProjectRoot 'output\combraca'
+$OutputDirectory = Join-Path $ProjectRoot 'output\RecadoRapido-Windows'
 $BuildLog = Join-Path $OutputDirectory 'pyinstaller-build.log'
 $SelfTestLog = Join-Path $OutputDirectory 'build-self-test.log'
-$TemporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ('combraca-' + [guid]::NewGuid().ToString('N'))
+$TemporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ('recado-rapido-' + [guid]::NewGuid().ToString('N'))
 $LocationPushed = $false
 
 try {
@@ -29,33 +29,33 @@ try {
         throw "Instale as dependencias de requirements.txt e o PyInstaller no ambiente de $Python."
     }
 
-    Write-Host 'Preparando o Combraca em uma pasta isolada...'
-    $StagedCombraca = Join-Path $TemporaryRoot 'combraca'
+    Write-Host 'Preparando o RecadoRapido em uma pasta isolada...'
+    $StagedProject = Join-Path $TemporaryRoot 'RecadoRapido'
     $SourceFiles = Get-Item -LiteralPath (Join-Path $ProjectRoot '__init__.py'), (Join-Path $ProjectRoot 'build_entry.py')
     $SourceFiles += Get-ChildItem -LiteralPath (Join-Path $ProjectRoot 'app') -Recurse -File -Filter '*.py'
     foreach ($File in $SourceFiles) {
         $RelativePath = $File.FullName.Substring($PSScriptRoot.Length).TrimStart('\')
-        $Target = Join-Path $StagedCombraca $RelativePath
+        $Target = Join-Path $StagedProject $RelativePath
         New-Item -ItemType Directory -Path (Split-Path -Parent $Target) -Force | Out-Null
         Copy-Item -LiteralPath $File.FullName -Destination $Target
     }
     foreach ($Directory in @('static')) {
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot "app\$Directory") -Destination (Join-Path $StagedCombraca 'app') -Recurse
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot "app\$Directory") -Destination (Join-Path $StagedProject 'app') -Recurse
     }
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'app\data\migrations') -Destination (Join-Path $StagedCombraca 'app\data') -Recurse
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'app\data\migrations') -Destination (Join-Path $StagedProject 'app\data') -Recurse
 
     $Arguments = @(
         '-m', 'PyInstaller', '--noconfirm', '--onefile', '--console',
-        '--name', 'Combraca', '--paths', $TemporaryRoot,
+        '--name', 'RecadoRapido', '--paths', $StagedProject,
         '--distpath', (Join-Path $TemporaryRoot 'dist'),
         '--workpath', (Join-Path $TemporaryRoot 'work'),
         '--specpath', (Join-Path $TemporaryRoot 'spec'),
-        '--collect-all', 'playwright',
-        '--add-data', ((Join-Path $StagedCombraca 'app\static') + ';combraca/app/static'),
-        '--add-data', ((Join-Path $StagedCombraca 'app\data\migrations') + ';combraca/app/data/migrations'),
-        (Join-Path $StagedCombraca 'build_entry.py')
+        '--collect-data', 'playwright',
+        '--add-data', ((Join-Path $StagedProject 'app\static') + ';app/static'),
+        '--add-data', ((Join-Path $StagedProject 'app\data\migrations') + ';app/data/migrations'),
+        (Join-Path $StagedProject 'build_entry.py')
     )
-    Write-Host 'Gerando Combraca.exe. O log fica em output\combraca\pyinstaller-build.log.'
+    Write-Host 'Gerando RecadoRapido.exe. O log fica em output\RecadoRapido-Windows\pyinstaller-build.log.'
     $PreviousPreference = $ErrorActionPreference
     try {
         # Mensagens INFO do PyInstaller tambem sao escritas em stderr.
@@ -71,9 +71,9 @@ try {
         throw "PyInstaller terminou com codigo $BuildExitCode. Consulte $BuildLog"
     }
 
-    $BuiltExecutable = Join-Path $TemporaryRoot 'dist\Combraca.exe'
+    $BuiltExecutable = Join-Path $TemporaryRoot 'dist\RecadoRapido.exe'
     if (-not (Test-Path -LiteralPath $BuiltExecutable -PathType Leaf)) {
-        throw 'PyInstaller nao produziu Combraca.exe.'
+        throw 'PyInstaller nao produziu RecadoRapido.exe.'
     }
     Write-Host 'Validando API e dependencias compiladas, sem abrir Chrome ou enviar mensagens...'
     try {
@@ -89,7 +89,7 @@ try {
         throw "O diagnostico do executavel falhou. Consulte $SelfTestLog"
     }
 
-    $Executable = Join-Path $OutputDirectory 'Combraca.exe'
+    $Executable = Join-Path $OutputDirectory 'RecadoRapido.exe'
     Copy-Item -LiteralPath $BuiltExecutable -Destination $Executable -Force
     $SourceConfig = Join-Path $ProjectRoot 'config.yaml'
     $OutputConfig = Join-Path $OutputDirectory 'config.yaml'
@@ -102,7 +102,7 @@ try {
     Write-Host 'O servidor precisa do Chrome instalado e da sessao WhatsApp autenticada.'
 }
 catch {
-    Write-Host "BUILD COMBRACA FALHOU: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "BUILD RECADO RAPIDO FALHOU: $($_.Exception.Message)" -ForegroundColor Red
     Write-Host "Logs: $OutputDirectory"
     exit 1
 }
@@ -112,7 +112,7 @@ finally {
         $ResolvedTemporaryRoot = [IO.Path]::GetFullPath($TemporaryRoot)
         $ExpectedParent = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
         if ((Split-Path -Parent $ResolvedTemporaryRoot) -eq $ExpectedParent -and
-            (Split-Path -Leaf $ResolvedTemporaryRoot) -match '^combraca-[0-9a-f]{32}$') {
+            (Split-Path -Leaf $ResolvedTemporaryRoot) -match '^recado-rapido-[0-9a-f]{32}$') {
             Remove-Item -LiteralPath $ResolvedTemporaryRoot -Recurse -Force
         }
         else {

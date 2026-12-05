@@ -23,7 +23,7 @@ def salvar(upload, path):
 
 def preparar_documento(files):
     upload, name = arquivo_unico(files)
-    temporary = TemporaryDirectory(prefix='combraca_upload_')
+    temporary = TemporaryDirectory(prefix='recado_rapido_upload_')
     try:
         path = salvar(upload, Path(temporary.name) / name)
         return path, temporary.cleanup

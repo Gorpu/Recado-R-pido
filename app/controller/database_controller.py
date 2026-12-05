@@ -79,7 +79,7 @@ def _date(value):
 
 
 def _use_case(resource):
-    return current_app.extensions['combraca_database_use_cases'][resource]
+    return current_app.extensions['recado_rapido_database_use_cases'][resource]
 
 
 def _respond(action, status=200):

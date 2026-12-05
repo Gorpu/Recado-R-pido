@@ -5,9 +5,9 @@ from threading import Event
 from types import SimpleNamespace
 import unittest
 
-from combraca.app.api import create_app
-from combraca.app.data.entities import Boleto
-from combraca.app.service.envios import Envios
+from app.api import create_app
+from app.data.entities import Boleto
+from app.service.envios import Envios
 
 
 @dataclass
@@ -29,12 +29,12 @@ class Record:
 
 class PainelTests(unittest.TestCase):
     def setUp(self):
-        self.app = create_app({'combraca_api': {'token': 'painel-test'}})
+        self.app = create_app({'recado_rapido_api': {'token': 'painel-test'}})
         self.client = self.app.test_client()
     def test_painel_carrega_pagina_e_estado_sem_token(self):
         with self.client.get('/painel.html') as page:
             self.assertEqual(page.status_code, 200)
-        self.app.extensions['combraca_envios_whatsapp'].recentes = lambda: []
+        self.app.extensions['recado_rapido_envios_whatsapp'].recentes = lambda: []
         self.assertEqual(self.client.get('/painel/estado').status_code, 200)
 
     def test_rota_assets_serve_recortes_de_etapas_e_rejeita_arquivo_ausente(self):
@@ -62,9 +62,9 @@ class PainelTests(unittest.TestCase):
     def test_snapshot_retorna_perfil_e_envios_persistidos(self):
         record = Record(9, 'abc123', datetime(2026, 11, 9), 7, 'Cliente', '5511', 'MENSAGEM', 'Olá', 'FALHOU', 'N', datetime(2026, 11, 9), 'Falha')
         boleto = Boleto(41, 7, 'D-41', 10, date(2026, 11, 30), enviado='S')
-        self.app.extensions['combraca_envios_whatsapp'].recentes = lambda: [record]
-        self.app.extensions['combraca_boletos_enviados'] = SimpleNamespace(enviados=lambda: [boleto])
-        self.app.extensions['combraca_painel_events'].update_profile({'name': 'Teste', 'avatar': 'data:image/png;base64,abc'})
+        self.app.extensions['recado_rapido_envios_whatsapp'].recentes = lambda: [record]
+        self.app.extensions['recado_rapido_boletos_enviados'] = SimpleNamespace(enviados=lambda: [boleto])
+        self.app.extensions['recado_rapido_painel_events'].update_profile({'name': 'Teste', 'avatar': 'data:image/png;base64,abc'})
 
         response = self.client.get('/painel/estado')
 
@@ -77,20 +77,20 @@ class PainelTests(unittest.TestCase):
         self.assertEqual(response.json['boletos_enviados'][0]['data_vencimento'], '2026-11-30')
 
     def test_sse_entrega_snapshot_e_evento_sem_polling(self):
-        self.app.extensions['combraca_envios_whatsapp'].recentes = lambda: []
+        self.app.extensions['recado_rapido_envios_whatsapp'].recentes = lambda: []
         response = self.client.get('/painel/eventos', buffered=False)
         first = next(response.response).decode()
-        self.app.extensions['combraca_painel_events'].publish('envio', {'envio_id': 'live-1', 'status': 'ENVIADO'})
+        self.app.extensions['recado_rapido_painel_events'].publish('envio', {'envio_id': 'live-1', 'status': 'ENVIADO'})
         second = next(response.response).decode()
         response.close()
 
         self.assertIn('event: snapshot', first)
         self.assertIn('event: envio', second)
         self.assertIn('live-1', second)
-        self.assertEqual(self.app.extensions['combraca_painel_events'].clients(), 0)
+        self.assertEqual(self.app.extensions['recado_rapido_painel_events'].clients(), 0)
 
     def test_sse_nao_envia_cabecalho_hop_by_hop_connection(self):
-        self.app.extensions['combraca_envios_whatsapp'].recentes = lambda: []
+        self.app.extensions['recado_rapido_envios_whatsapp'].recentes = lambda: []
 
         response = self.client.get('/painel/eventos', buffered=False)
         next(response.response)
@@ -99,7 +99,7 @@ class PainelTests(unittest.TestCase):
         response.close()
 
     def test_limite_de_streams_encerra_conexoes_excedentes(self):
-        self.app.extensions['combraca_painel_events'].max_clients = 0
+        self.app.extensions['recado_rapido_painel_events'].max_clients = 0
 
         response = self.client.get('/painel/eventos')
 

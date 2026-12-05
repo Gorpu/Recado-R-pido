@@ -5,13 +5,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from combraca.app.api import create_app
-from combraca.app.controller.database_controller import _parse
-from combraca.app.data.database import DataBase
-from combraca.app.data.entities import Boleto, Fornecedor
-from combraca.app.data.migrate import _apply_file
-from combraca.app.data.repositories.boletos import BoletosRepository
-from combraca.app.use_cases.database import BoletoUseCase
+from app.api import create_app
+from app.controller.database_controller import _parse
+from app.data.database import DataBase
+from app.data.entities import Boleto, Fornecedor
+from app.data.migrate import _apply_file
+from app.data.repositories.boletos import BoletosRepository
+from app.use_cases.database import BoletoUseCase
 
 
 class DataBaseTests(unittest.TestCase):
@@ -38,7 +38,7 @@ class DataBaseTests(unittest.TestCase):
         self.assertIn('token', response.json['error'])
 
     def test_rotas_de_banco_rejeitam_token_invalido(self):
-        client = create_app({'combraca_api': {'token': 'only-for-test'}}).test_client()
+        client = create_app({'recado_rapido_api': {'token': 'only-for-test'}}).test_client()
 
         response = client.get('/database/boletos', headers={'Authorization': 'Bearer wrong'})
 
@@ -84,7 +84,7 @@ class DataBaseTests(unittest.TestCase):
         self.assertEqual(boleto.id_entidade, 9)
 
     def test_rota_crud_lista_entidades_e_cria_com_http_201(self):
-        app = create_app({'combraca_api': {'token': 'only-for-test'}})
+        app = create_app({'recado_rapido_api': {'token': 'only-for-test'}})
 
         class FakeUseCase:
             def find_all(self):
@@ -94,7 +94,7 @@ class DataBaseTests(unittest.TestCase):
                 entity.id = 42
                 return entity
 
-        app.extensions['combraca_database_use_cases']['boletos'] = FakeUseCase()
+        app.extensions['recado_rapido_database_use_cases']['boletos'] = FakeUseCase()
         client = app.test_client()
         headers = {'Authorization': 'Bearer only-for-test'}
         listed = client.get('/database/boletos', headers=headers)

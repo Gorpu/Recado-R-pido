@@ -2,10 +2,9 @@
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-IMPORT_ROOT="$(dirname "$PROJECT_DIR")"
 PYTHON="$PROJECT_DIR/.venv-linux/bin/python"
-OUTPUT_DIRECTORY="$PROJECT_DIR/output/combraca-linux"
-TEMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/combraca-linux.XXXXXXXX")"
+OUTPUT_DIRECTORY="$PROJECT_DIR/output/RecadoRapido-Linux"
+TEMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/recado-rapido-linux.XXXXXXXX")"
 trap 'rm -rf "$TEMP_ROOT"' EXIT
 
 if [[ ! -x "$PYTHON" ]]; then
@@ -15,35 +14,26 @@ if [[ ! -x "$PYTHON" ]]; then
 fi
 
 "$PYTHON" -c 'import PyInstaller, flask, waitress, yaml, pymysql, playwright.sync_api'
-mkdir -p "$OUTPUT_DIRECTORY"
-# A entrada fora do pacote impede a descoberta de um combraca homônimo
-# na pasta pai do projeto durante a resolução de imports do PyInstaller.
-cp "$PROJECT_DIR/build_entry.py" "$TEMP_ROOT/build_entry.py"
 
 "$PYTHON" -m PyInstaller \
     --noconfirm \
     --onefile \
     --console \
-    --name Combraca \
-    --paths "$IMPORT_ROOT" \
+    --name RecadoRapido \
     --distpath "$TEMP_ROOT/dist" \
     --workpath "$TEMP_ROOT/work" \
     --specpath "$TEMP_ROOT/spec" \
-    --collect-all playwright \
-    --add-data "$PROJECT_DIR/app/static:combraca/app/static" \
-    --add-data "$PROJECT_DIR/app/data/migrations:combraca/app/data/migrations" \
-    "$TEMP_ROOT/build_entry.py"
+    --collect-data playwright \
+    --add-data "$PROJECT_DIR/app/static:app/static" \
+    --add-data "$PROJECT_DIR/app/data/migrations:app/data/migrations" \
+    "$PROJECT_DIR/build_entry.py"
 
-BUILT_EXECUTABLE="$TEMP_ROOT/dist/Combraca"
+BUILT_EXECUTABLE="$TEMP_ROOT/dist/RecadoRapido"
 if [[ ! -f "$BUILT_EXECUTABLE" ]]; then
     echo "PyInstaller não produziu o executável esperado." >&2
     exit 1
 fi
 
 "$BUILT_EXECUTABLE" --build-self-test
-install -m 755 "$BUILT_EXECUTABLE" "$OUTPUT_DIRECTORY/Combraca"
-install -m 755 "$PROJECT_DIR/install-service-debian.sh" \
-    "$OUTPUT_DIRECTORY/install-service-debian.sh"
-
-echo "Build Linux concluído. Pacote de instalação: $OUTPUT_DIRECTORY"
-echo "Inclui Combraca e install-service-debian.sh; adicione config.yaml no servidor antes da instalação."
+install -D -m 755 "$BUILT_EXECUTABLE" "$OUTPUT_DIRECTORY/RecadoRapido"
+echo "Build Linux concluído: $OUTPUT_DIRECTORY/RecadoRapido"

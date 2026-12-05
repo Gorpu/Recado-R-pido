@@ -2,12 +2,12 @@
 import unittest
 from unittest.mock import patch
 
-from combraca.app.api import create_app
+from app.api import create_app
 
 
 class ApiTests(unittest.TestCase):
     def setUp(self):
-        self.app = create_app({'combraca_api': {'token': 'teste-token'}})
+        self.app = create_app({'recado_rapido_api': {'token': 'teste-token'}})
         self.client = self.app.test_client()
 
     def test_documentacao_permanece_publica_com_token_configurado(self):
@@ -72,7 +72,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn('phone_no', response.json['error'])
 
-    @patch('combraca.app.api.apply_migrations')
+    @patch('app.api.apply_migrations')
     def test_create_app_aplica_migrations_se_database_estiver_configurado(self, migrate):
         settings = {'database': {
             'host': 'db.test', 'port': 3306, 'user': 'app',
@@ -84,13 +84,13 @@ class ApiTests(unittest.TestCase):
         migrate.assert_called_once()
         self.assertEqual(migrate.call_args.args[0].config, settings['database'])
 
-    @patch('combraca.app.api.apply_migrations')
+    @patch('app.api.apply_migrations')
     def test_create_app_sem_database_nao_tenta_migrar(self, migrate):
         create_app({})
 
         migrate.assert_not_called()
 
-    @patch('combraca.app.config.http.autenticar_usuario')
+    @patch('app.config.http.autenticar_usuario')
     def test_painel_login_aceita_usuario_e_senha(self, autenticar):
         autenticar.return_value = {'id': 5, 'nome': 'Maria', 'numero_aceso': 45}
 
@@ -104,7 +104,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.json['usuario']['nome'], 'Maria')
         autenticar.assert_called_once_with('45', 'secret', None)
 
-    @patch('combraca.app.config.http.autenticar_usuario', side_effect=ValueError('detalhe interno'))
+    @patch('app.config.http.autenticar_usuario', side_effect=ValueError('detalhe interno'))
     def test_painel_login_nao_expoe_detalhes_internos(self, autenticar):
         response = self.client.post(
             '/painel/login', json={'codigo': '45', 'senha': 'secret'}
@@ -115,7 +115,7 @@ class ApiTests(unittest.TestCase):
         self.assertNotIn('detalhe interno', response.get_data(as_text=True))
         autenticar.assert_called_once()
 
-    @patch('combraca.app.config.http.autenticar_usuario')
+    @patch('app.config.http.autenticar_usuario')
     def test_header_de_login_aceita_autenticacao_programatica(self, autenticar):
         autenticar.return_value = {'id': 8, 'nome': 'Roberto', 'numero_aceso': 77}
 
@@ -148,7 +148,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn('localhost', response.json['error'])
 
-    @patch('combraca.app.data.database.DataBase._pymysql_connect')
+    @patch('app.data.database.DataBase._pymysql_connect')
     def test_rota_v2_aceita_localhost_para_origem_loopback(self, connect):
         for address, host in [('127.0.0.1', 'localhost'), ('::1', '::1')]:
             with self.subTest(address=address, host=host):
@@ -168,7 +168,7 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(connect.call_args.kwargs['host'], host)
         self.assertEqual(connect.return_value.close.call_count, 2)
 
-    @patch('combraca.app.controller.v2.routes.DataBase.connect')
+    @patch('app.controller.v2.routes.DataBase.connect')
     def test_rota_v2_valida_database_enviado_pelo_header(self, mock_connect):
         response = self.client.post(
             '/v2/database/test',

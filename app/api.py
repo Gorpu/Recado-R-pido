@@ -27,10 +27,10 @@ def create_app(settings=None, web_tool=None):
     settings = ReadConfig.yaml_to_dict() if settings is None else settings
     _migrar_banco_configurado(settings)
     app = Flask(__name__, static_folder=None)
-    app.config['SECRET_KEY'] = settings.get('combraca_api', {}).get('secret_key') or 'combraca-dev-secret'
+    app.config['SECRET_KEY'] = settings.get('recado_rapido_api', {}).get('secret_key') or 'recado_rapido-dev-secret'
     repository = configurar_banco(app, settings)
     configurar_servico(app, settings, web_tool, repository)
-    configurar_http(app, settings.get('combraca_api', {}).get('token'))
+    configurar_http(app, settings.get('recado_rapido_api', {}).get('token'))
     app.register_blueprint(criar_rotas())
     app.register_blueprint(criar_rotas_banco())
     app.register_blueprint(criar_rotas_painel())
@@ -47,21 +47,21 @@ def _migrar_banco_configurado(settings):
         )
     else:
         logging.getLogger(__name__).warning(
-            'Bloco database ausente; migrations do Combraca não foram executadas.'
+            'Bloco database ausente; migrations do Recado Rápido não foram executadas.'
         )
 
 
 def configurar_servico(app, settings, web_tool, repository):
-    config = settings.get('combraca_api', {})
+    config = settings.get('recado_rapido_api', {})
     app.config['MAX_CONTENT_LENGTH'] = int(config.get('max_upload_mb', 32)) * 1024 * 1024
     events = PainelEvents()
-    app.extensions['combraca_painel_events'] = events
+    app.extensions['recado_rapido_painel_events'] = events
     envios = Envios(
         login_timeout=float(config.get('login_timeout', 300)), login_context=acompanhar_login,
         profile_context=acompanhar_perfil, repository=repository, events=events,
     )
-    app.extensions['combraca_envios'] = envios
-    app.extensions['combraca_servico'] = ServicoEnvio(settings, envios, Navegador(web_tool))
+    app.extensions['recado_rapido_envios'] = envios
+    app.extensions['recado_rapido_servico'] = ServicoEnvio(settings, envios, Navegador(web_tool))
 
 
 def configurar_banco(app, settings):
@@ -71,9 +71,9 @@ def configurar_banco(app, settings):
     mensagens = MensagensRepository(database)
     notificacoes = NotificacoesRepository(database)
     envios_whatsapp = EnviosWhatsappRepository(database)
-    app.extensions['combraca_envios_whatsapp'] = envios_whatsapp
-    app.extensions['combraca_boletos_enviados'] = boletos if settings.get('database') else None
-    app.extensions['combraca_database_use_cases'] = {
+    app.extensions['recado_rapido_envios_whatsapp'] = envios_whatsapp
+    app.extensions['recado_rapido_boletos_enviados'] = boletos if settings.get('database') else None
+    app.extensions['recado_rapido_database_use_cases'] = {
         'boletos': BoletoUseCase(database, boletos, fornecedores),
         'fornecedores': FornecedorUseCase(database, fornecedores),
         'mensagens': MensagemUseCase(database, mensagens),

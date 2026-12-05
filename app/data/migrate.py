@@ -7,7 +7,7 @@ from .database import DataBase
 from ..config.read_config import ReadConfig
 
 MIGRATIONS = Path(__file__).with_name('migrations')
-LEDGER = 'combraca_schema_migrations'
+LEDGER = 'recado_rapido_schema_migrations'
 
 
 def apply_migrations(database=None):
@@ -26,11 +26,11 @@ def _apply_locked(connection, files, applied):
             _create_ledger(cursor)
             _run_files(connection, cursor, files, applied)
         finally:
-            cursor.execute('SELECT RELEASE_LOCK(%s)', ('combraca_migrations',))
+            cursor.execute('SELECT RELEASE_LOCK(%s)', ('recado_rapido_migrations',))
 
 
 def _acquire_lock(cursor):
-    cursor.execute('SELECT GET_LOCK(%s, %s) AS locked', ('combraca_migrations', 30))
+    cursor.execute('SELECT GET_LOCK(%s, %s) AS locked', ('recado_rapido_migrations', 30))
     row = cursor.fetchone()
     if not row or row.get('locked') != 1:
         raise RuntimeError('Não foi possível bloquear a execução das migrations.')

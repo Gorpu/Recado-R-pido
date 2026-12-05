@@ -1,1 +1,1 @@
-"""Testes automatizados do pacote Combraca."""
+"""Testes automatizados do pacote Recado Rápido."""
