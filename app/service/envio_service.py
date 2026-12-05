@@ -1,5 +1,5 @@
 """Prepara operações de envio sem conhecer requisições HTTP."""
-from functools import partial
+from pathlib import Path
 
 from .validacao import parametros, texto
 
@@ -13,8 +13,23 @@ class ServicoEnvio:
     def mensagem(self, data):
         options = parametros(data, self.settings)
         options['message'] = texto(data, 'message')
-        return self.envios.iniciar(partial(self.navegador.mensagem, **options))
+        metadata = self._metadata(options, 'MENSAGEM', options['message'])
+        options.pop('id_entidade', None)
+        action = lambda progress: self.navegador.mensagem(progress_callback=progress, **options)
+        return self.envios.iniciar(action, metadata=metadata, report_progress=True)
 
     def documento(self, options, path, cleanup):
-        action = partial(self.navegador.documento, document_path=path, **options)
-        return self.envios.iniciar(action, cleanup)
+        metadata = self._metadata(options, 'ARQUIVO', Path(path).name)
+        options = {key: value for key, value in options.items() if key != 'id_entidade'}
+        action = lambda progress: self.navegador.documento(
+            document_path=path, progress_callback=progress, **options
+        )
+        return self.envios.iniciar(action, cleanup, metadata, report_progress=True)
+
+    @staticmethod
+    def _metadata(options, kind, message):
+        return {
+            'id_entidade': options.get('id_entidade'), 'contact_name': options['contact_name'],
+            'phone_no': options['phone_no'], 'tipo': kind, 'mensagem': message,
+            'usuario_nome': options.get('usuario_nome'), 'usuario_numero': options.get('usuario_numero'),
+        }

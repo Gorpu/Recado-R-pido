@@ -1,5 +1,5 @@
 pipeline {
-    // O agente precisa de Git, Bash, Python 3.11+ com venv, binutils e tar.
+    // O agente precisa de Git, Bash, Python 3.11+ com venv e binutils.
     agent { label 'linux' }
 
     options {
@@ -39,10 +39,12 @@ pipeline {
         stage('Build Linux') {
             steps {
                 dir('combraca') {
+                    sh 'echo "Versão do Python: $(python3 --version)"'
+                    sh 'echo "Endereço IP: $(hostname -I)"'
                     sh 'bash build-linux.sh'
-                    sh 'tar -czf output/recado-rapido-linux.tar.gz -C output/combraca-linux Combraca install-service-debian.sh'
+                    sh 'cp -p output/combraca-linux/Combraca output/combraca-linux/RecadoRapido'
                 }
-                archiveArtifacts artifacts: 'combraca/output/recado-rapido-linux.tar.gz', fingerprint: true
+                archiveArtifacts artifacts: 'combraca/output/combraca-linux/RecadoRapido', fingerprint: true
             }
         }
     }

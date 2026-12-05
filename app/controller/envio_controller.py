@@ -3,10 +3,10 @@ from pathlib import Path
 
 from flask import Blueprint, current_app, jsonify, request, send_file
 
-from combraca.app.service.validacao import parametros
-from combraca.app.infrastructure.documentos import preparar_documento
-from combraca.app.config.http import erro_validacao
-from combraca.app.config.documentacao import contrato
+from ..service.validacao import parametros
+from ..infrastructure.documentos import preparar_documento
+from ..config.http import erro_validacao, usuario_autenticado
+from ..config.documentacao import contrato
 
 
 def servico():
@@ -22,16 +22,28 @@ def health():
     return jsonify(status='ok')
 
 
+def _dados_com_usuario(payload):
+    usuario = usuario_autenticado()
+    if usuario is None:
+        return payload
+    result = dict(payload or {})
+    result['usuario_nome'] = usuario.get('nome')
+    result['usuario_numero'] = usuario.get('numero_aceso')
+    return result
+
+
 def mensagem():
     try:
-        return resposta(servico().mensagem(request.get_json(silent=True)))
+        payload = _dados_com_usuario(request.get_json(silent=True))
+        return resposta(servico().mensagem(payload))
     except ValueError as error:
         return erro_validacao(error)
 
 
 def documento():
     try:
-        options = parametros(request.form.to_dict(), servico().settings)
+        data = _dados_com_usuario(request.form.to_dict())
+        options = parametros(data, servico().settings)
         path, cleanup = preparar_documento(request.files.getlist('file'))
     except ValueError as error:
         return erro_validacao(error)

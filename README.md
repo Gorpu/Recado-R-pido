@@ -15,15 +15,17 @@ combraca/
     service/             # operações, validações e coordenação dos envios
     config/              # configuração, autenticação e tratamento HTTP de erros
     infrastructure/      # navegador, login, uploads temporários e logs
+    data/                # conexão, entidades, repositories e migrations MySQL
+    use_cases/           # regras transacionais envolvendo múltiplas tabelas
     static/              # swweger.html, openapi.json e recursos locais do Swagger UI
   __main__.py            # entrada python -m combraca
   build_entry.py         # entrada e diagnóstico do executável
 ```
 
-Fluxo: `controller → service → adaptadores de infrastructure`. A fábrica injeta as
-dependências explicitamente. Services não importam Flask ou Playwright. Não há
-contêiner de injeção, decorators de Spring nem banco na API de transporte.
-Persistência será adicionada somente quando houver uma necessidade real.
+Fluxo de envio: `controller → service → infrastructure`. A persistência usa
+`controller → use_cases → data/repositories`; repositories retornam entidades,
+e use cases validam operações envolvendo mais de uma tabela. A fábrica injeta as
+dependências explicitamente. Services não importam Flask ou Playwright.
 
 A inicialização Flask também funciona com `flask --app combraca.app:create_app run`.
 Os imports da aplicação usam exclusivamente `combraca.app`; não há aliases dos
@@ -39,10 +41,11 @@ e [estrutura Spring Boot](https://docs.spring.io/spring-boot/reference/using/str
 Com a API em execução, abra `http://127.0.0.1:5000/swweger.html` (ou o endereço
 e a porta configurados no servidor). O contrato está em `/openapi.json`.
 A documentação é pública e não contém o token configurado. Os endpoints de
-operação, inclusive `/health`, continuam exigindo Bearer quando há token.
-Sem token configurado, a interface não exibe Authorize nem cadeados de autenticação.
-Se houver token para as operações, Authorize aparece apenas para testar essas operações;
-a página e seus recursos continuam públicos. O token não é persistido no navegador.
+operação, inclusive `/health`, exigem Bearer quando há token configurado. As rotas
+`/database/*` sempre exigem `combraca_api.token`. O painel `/painel.html` e suas
+rotas de dados entram automaticamente sem token, mesmo quando os demais
+endpoints exigem autenticação. Como o painel expõe histórico e destinatários,
+publique-o somente em uma rede confiável ou limite o acesso por firewall.
 
 A interface permite enviar JSON, selecionar arquivos para upload e consultar
 `request_id`. Executar um POST nessa tela realiza um envio real. Após HTTP 202
@@ -62,65 +65,105 @@ a documentação não usa Jinja.
 Referências: [fábricas Flask](https://flask.palletsprojects.com/en/stable/patterns/appfactories/)
 e [Swagger UI](https://swagger.io/docs/open-source-tools/swagger-ui/usage/installation/).
 
-Testes sem Chrome ou interface gráfica, executados na raiz:
+Testes unitários sem Chrome ou interface gráfica. Execute na pasta `combraca`,
+com a pasta pai no `PYTHONPATH`:
 
 ```sh
-.venv-linux/bin/python -m unittest tests.test_combraca_architecture tests.test_combraca_api
+PYTHONPATH=.. .venv-linux/bin/python -m unittest tests.test_combraca_architecture tests.test_combraca_api tests.test_combraca_database
 ```
 
-Os testes existentes de QR em `tests/test_combraca_qr.py` também abrangem a interface
-Tkinter e exigem as bibliotecas Tk e um ambiente gráfico. Os testes novos cobrem
-o fluxo de QR do servidor sem essa dependência.
+Os testes cobrem validações, serviços, uploads e rotas HTTP. Eles não iniciam
+Chrome, interface Tkinter, ERP nem serviços externos.
 
-Execute os comandos na raiz do projeto (um nível acima da pasta `combraca`),
-no computador que tem Chrome e a sessão do WhatsApp. Não os execute a partir da
-própria pasta `combraca`.
+No Linux, execute os comandos a seguir na raiz do repositório, onde ficam
+`app/`, `requirements.txt` e `.venv-linux/`, no computador que tem Chrome e a
+sessão do WhatsApp.
 
 Linux:
 
 ```sh
-source .venv-linux/bin/activate
-python -m pip install -r combraca/requirements.txt
-python -m combraca
+./.venv-linux/bin/python -m pip install -r requirements.txt
+./.venv-linux/bin/python -m app
 ```
 
 Windows PowerShell:
+
+Na raiz que contém a pasta `combraca`:
 
 ```powershell
 .\.venv-windows\Scripts\python.exe -m pip install -r combraca/requirements.txt
 .\.venv-windows\Scripts\python.exe -m combraca
 ```
 
-O serviço usa Flask com Waitress, um único processo e quatro threads. Uma trava
-impede dois envios simultâneos no mesmo perfil do Chrome (HTTP 409).
-Não execute múltiplos processos com o mesmo perfil.
+O serviço usa Flask com Waitress, um único processo e oito threads. A fila
+serializa envios para proteger o perfil do Chrome e limita a espera a 100 itens
+pendentes (HTTP 429 quando cheia). Não execute múltiplos processos com o mesmo perfil.
 
 ## Executável Linux em arquivo único
 
 No Linux, instale o PyInstaller no `.venv-linux` e gere o binário:
 
 ```sh
-.venv-linux/bin/python -m pip install pyinstaller -r combraca/requirements.txt
-bash combraca/build-linux.sh
+./.venv-linux/bin/python -m pip install pyinstaller -r requirements.txt
+./build-linux.sh
 ```
 
-O resultado é `output/combraca-linux/Combraca`, em formato PyInstaller `one-file`.
-O build valida o executável sem iniciar o Chrome ou enviar mensagens. Para usar
-configurações personalizadas, coloque um `config.yaml` ao lado do binário; o build
-não copia configurações do projeto para evitar duplicar credenciais.
+O resultado é a pasta `output/combraca-linux`, dentro da raiz do repositório, contendo `Combraca` em formato
+PyInstaller `one-file` e `install-service-debian.sh` lado a lado. O build valida o
+executável sem iniciar o Chrome ou enviar mensagens. Não copia o `config.yaml` para
+evitar distribuir credenciais; prepare essa configuração no servidor.
+
+## Serviço systemd no Debian
+
+O pacote `output/combraca-linux` contém o executável `Combraca` e o instalador
+`install-service-debian.sh`. O instalador coloca o executável em
+`/opt/Combraca/Combraca` e registra `combraca.service` no systemd para iniciar
+esse binário. O executável procura `config.yaml` ao lado dele.
+
+Copie o executável e o instalador juntos para o servidor, crie uma configuração
+`config.yaml` ao lado deles (ou previamente em `/opt/Combraca/config.yaml`) e
+ajuste os caminhos do Chrome, perfil e banco para esse servidor. O instalador
+preserva uma configuração já existente em `/opt/Combraca`; se ainda não existir,
+copia a que estiver ao lado do instalador. Não coloque credenciais no pacote de
+build. Instale previamente um Chrome/Chromium compatível e `sudo`; Python e o
+ambiente virtual não são necessários no servidor. Execute na pasta do pacote:
+
+```sh
+sudo bash ./install-service-debian.sh
+```
+
+O instalador valida o binário, instala-o em `/opt/Combraca/Combraca` e remove a
+cópia de origem após iniciar o serviço com sucesso. Em reinstalações, se o binário
+já tiver sido movido, usa o que está em `/opt/Combraca/Combraca`. Por padrão, o
+serviço roda como o usuário que chamou `sudo`; use
+`sudo bash ./install-service-debian.sh --user USUARIO` para escolher outro. Esse
+usuário precisa conseguir ler a configuração e acessar o perfil persistente do
+navegador. O diretório `/opt/Combraca` e a configuração permanecem no servidor
+durante atualizações.
+
+Comandos de operação:
+
+```sh
+sudo systemctl status combraca.service
+sudo journalctl -u combraca.service -f
+sudo systemctl restart combraca.service
+sudo systemctl stop combraca.service
+```
 
 ## Build do executável Windows
 
 Na raiz do projeto:
 
 ```powershell
-.\.venv-windows\Scripts\python.exe -m pip install pyinstaller -r combraca/requirements.txt
-.\combraca\build.cmd
+uv venv --python 3.15 .venv-win-python3-15
+. .\.venv-win-python3-15\Scripts\Activate.ps1
+uv pip install -r requirements.txt 'pyinstaller>=6.21,<7'
+.\build.cmd
 ```
 
-O wrapper executa `combraca/build.ps1` com suporte a caminhos UNC. Também é
+O wrapper executa `build.ps1` com suporte a caminhos UNC. Também é
 possível chamar o script diretamente pelo PowerShell com `-ExecutionPolicy Bypass`.
-O script usa a `.venv-windows` da raiz e gera
+O script usa a `.venv-win-python3-15` da raiz e gera
 `output/combraca/Combraca.exe`, com console para acompanhar os logs da API.
 Inclui Flask, Waitress e o driver Playwright. O Chrome instalado continua
 necessário no servidor.
@@ -181,10 +224,48 @@ inclusive com `headless_browser: true`. Não é necessário abrir uma janela do
 Chrome no computador do usuário. `combraca_api.login_timeout` define o tempo
 para autenticar, em segundos (padrão: 300).
 
-O bloco `database` do YAML possui os mesmos campos de `config.json`: `host`,
-`port`, `user`, `password`, `database`. O ERP prioriza esse bloco e usa o JSON
-como compatibilidade quando o bloco não existe. A API de transporte não consulta
-o banco: seleção, preparação e confirmação dos boletos permanecem no ERP.
+O bloco `database` do YAML usa os campos `host`, `port`, `user`, `password` e
+`database`. A integração MySQL usa PyMySQL e compartilha as tabelas existentes
+do ERP: `boletos_a_receber`, `fornecedores`, `mensagens` e `notificacao_entidade`.
+As entidades e repositories estão em `app/data`; regras que validam vínculos
+entre tabelas ficam em `app/use_cases/database.py`.
+
+As rotas CRUD `/database/boletos`, `/database/fornecedores`, `/database/mensagens`
+e `/database/notificacoes` oferecem `GET` (findAll), `GET /<id>` (findById),
+`POST`, `PUT /<id>` e `DELETE /<id>`. Configure `combraca_api.token` antes de
+usá-las: essas rotas sempre exigem Bearer token e respondem HTTP 503 quando ele
+não está configurado. A documentação Swagger continua pública.
+Os payloads usam os campos dos models em `app/data/entities.py`; o ID de
+`notificacoes` é `id_fornecedor`. Exclusões de mensagens vinculadas e fornecedores
+com histórico são recusadas para preservar referências usadas pelo ERP.
+
+As migrations SQL em `app/data/migrations` acrescentam colunas compatíveis com
+o ERP, criam `notificacao_entidade` somente se ausente e adicionam o histórico
+`envios_whatsapp` com a migration 006. Com `database` configurado, a fábrica
+aplica migrations pendentes no startup antes de habilitar as rotas; o ledger
+MySQL evita reaplicações e detecta alterações em migrations já aplicadas. O
+usuário do banco precisa de permissões de DDL (`CREATE`/`ALTER`); falhas impedem
+o startup, em vez de deixar o painel ou envios falharem depois. Faça backup e
+revise os SQLs antes da primeira inicialização. Para aplicação manual, use
+`PYTHONPATH=.. .venv-linux/bin/python -m combraca.app.data.migrate` na pasta
+`combraca` ou `Combraca --migrate` no executável.
+
+Após aplicar automaticamente a migration 006, cada mensagem e arquivo aceito é gravado em
+`envios_whatsapp` antes de entrar na fila. O conteúdo de texto ou o nome do
+arquivo, destinatário, entidade opcional, status, erro e horários ficam no
+histórico. A fila processa até um envio por vez e aceita até 100 pendentes; os
+estados persistidos são `FILA`, `ENVIANDO`, `AGUARDANDO_LOGIN`, `ENVIADO` e
+`FALHOU`. Configure `id_entidade` nas requisições quando quiser vincular o envio
+a um cadastro do ERP.
+
+Abra `/painel.html`; o snapshot e o stream iniciam automaticamente, sem pedir
+token. A página mantém um stream
+Server-Sent Events (SSE) para receber mudanças e heartbeat a cada 20 segundos;
+não faz polling nem consulta repetidamente o MySQL. Até três abas podem manter
+o stream aberto simultaneamente. O Waitress usa oito threads para acomodar os
+streams e as chamadas HTTP. A foto é capturada como melhor esforço do avatar
+visível no WhatsApp Web na próxima sessão de envio autenticada; se o seletor da
+interface não estiver disponível, o painel mostra um placeholder.
 
 ## Contrato
 
@@ -193,12 +274,13 @@ o banco: seleção, preparação e confirmação dos boletos permanecem no ERP.
 - `POST /documentos`: multipart/form-data com `phone_no`, `contact_name` e
   exatamente um arquivo no campo `file` (conteúdo binário, não caminho local).
 - Ambos aceitam `wait_time` e `window_time` em segundos, entre 0 e 3600.
-- Enquanto o envio está em andamento: HTTP 202, `status: "enviando"` e `request_id`.
+- Enquanto aguarda a vez ou está em andamento: HTTP 202, `status: "fila"` ou
+  `status: "enviando"` e `request_id`.
 - Sem login: HTTP 428, `status: "aguardando_login"`, `request_id` e `qr_code`
   no formato `data:image/png;base64,...`. É o QR do WhatsApp.
 - `GET /envios/<request_id>` retorna o estado atual e o QR renovado. Usa a mesma
   autenticação por token. Todas as respostas têm `Cache-Control: no-store`.
-- Sucesso: HTTP 200 e `{"sent":true}`. Falhas: 400, 401, 409, 413, 500 ou 502
+- Sucesso: HTTP 200 e `{"sent":true}`. Falhas: 400, 401, 413, 429, 500 ou 502
   com campo `error`. Não há repetição automática de POST: um timeout pode ocorrer
   depois de o WhatsApp ter recebido o envio.
 

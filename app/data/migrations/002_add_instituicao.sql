@@ -1,0 +1,1 @@
+ALTER TABLE boletos_a_receber ADD COLUMN instituicao ENUM('BANCO DO BRASIL', 'SICREDI') NULL DEFAULT NULL;

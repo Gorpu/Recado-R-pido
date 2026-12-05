@@ -8,5 +8,4 @@ def contrato(settings):
     spec = json.loads(path.read_text(encoding='utf-8'))
     if not settings.get('combraca_api', {}).get('token'):
         spec.pop('security', None)
-        spec['components'].pop('securitySchemes', None)
     return spec

@@ -1,0 +1,1 @@
+ALTER TABLE mensagens ADD COLUMN tipo_mensagem ENUM('BOLETOS', 'RECIBOS') DEFAULT 'BOLETOS';

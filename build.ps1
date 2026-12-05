@@ -1,10 +1,11 @@
 [CmdletBinding()]
-param()
+param(
+    [string]$Python = (Join-Path $PSScriptRoot '.venv-win-python3-15\Scripts\python.exe')
+)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$ProjectRoot = Split-Path -Parent $PSScriptRoot
-$Python = Join-Path $ProjectRoot '.venv-windows\Scripts\python.exe'
+$ProjectRoot = $PSScriptRoot
 $OutputDirectory = Join-Path $ProjectRoot 'output\combraca'
 $BuildLog = Join-Path $OutputDirectory 'pyinstaller-build.log'
 $SelfTestLog = Join-Path $OutputDirectory 'build-self-test.log'
@@ -13,8 +14,9 @@ $LocationPushed = $false
 
 try {
     if (-not (Test-Path -LiteralPath $Python -PathType Leaf)) {
-        throw 'Python nao encontrado. Crie a .venv-windows na raiz do projeto antes de compilar.'
+        throw "Python nao encontrado: $Python"
     }
+    $Python = (Resolve-Path -LiteralPath $Python).Path
     New-Item -ItemType Directory -Path $TemporaryRoot -Force | Out-Null
     New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
     # O diretorio local evita os problemas do PyInstaller ao trabalhar em UNC.
@@ -22,28 +24,25 @@ try {
     $LocationPushed = $true
 
     Write-Host 'Validando dependencias do servidor e do PyInstaller...'
-    & $Python -c 'import PyInstaller, flask, waitress, yaml, playwright.sync_api'
+    & $Python -c 'import PyInstaller, flask, waitress, yaml, pymysql, playwright.sync_api'
     if ($LASTEXITCODE -ne 0) {
-        throw 'Instale as dependencias com .\.venv-windows\Scripts\python.exe -m pip install pyinstaller -r combraca/requirements.txt'
+        throw "Instale as dependencias de requirements.txt e o PyInstaller no ambiente de $Python."
     }
 
     Write-Host 'Preparando o Combraca em uma pasta isolada...'
     $StagedCombraca = Join-Path $TemporaryRoot 'combraca'
-    foreach ($File in (Get-ChildItem -LiteralPath $PSScriptRoot -Recurse -File -Filter '*.py')) {
+    $SourceFiles = Get-Item -LiteralPath (Join-Path $ProjectRoot '__init__.py'), (Join-Path $ProjectRoot 'build_entry.py')
+    $SourceFiles += Get-ChildItem -LiteralPath (Join-Path $ProjectRoot 'app') -Recurse -File -Filter '*.py'
+    foreach ($File in $SourceFiles) {
         $RelativePath = $File.FullName.Substring($PSScriptRoot.Length).TrimStart('\')
         $Target = Join-Path $StagedCombraca $RelativePath
         New-Item -ItemType Directory -Path (Split-Path -Parent $Target) -Force | Out-Null
         Copy-Item -LiteralPath $File.FullName -Destination $Target
     }
-    # Somente o utilitario de caminhos compartilhado; nenhum modulo do ERP.
     foreach ($Directory in @('static')) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot "app\$Directory") -Destination (Join-Path $StagedCombraca 'app') -Recurse
     }
-    $StagedApp = Join-Path $TemporaryRoot 'app'
-    New-Item -ItemType Directory -Path $StagedApp -Force | Out-Null
-    foreach ($Name in @('__init__.py', 'runtime_paths.py')) {
-        Copy-Item -LiteralPath (Join-Path $ProjectRoot "app\$Name") -Destination $StagedApp
-    }
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'app\data\migrations') -Destination (Join-Path $StagedCombraca 'app\data') -Recurse
 
     $Arguments = @(
         '-m', 'PyInstaller', '--noconfirm', '--onefile', '--console',
@@ -53,6 +52,7 @@ try {
         '--specpath', (Join-Path $TemporaryRoot 'spec'),
         '--collect-all', 'playwright',
         '--add-data', ((Join-Path $StagedCombraca 'app\static') + ';combraca/app/static'),
+        '--add-data', ((Join-Path $StagedCombraca 'app\data\migrations') + ';combraca/app/data/migrations'),
         (Join-Path $StagedCombraca 'build_entry.py')
     )
     Write-Host 'Gerando Combraca.exe. O log fica em output\combraca\pyinstaller-build.log.'
@@ -76,8 +76,15 @@ try {
         throw 'PyInstaller nao produziu Combraca.exe.'
     }
     Write-Host 'Validando API e dependencias compiladas, sem abrir Chrome ou enviar mensagens...'
-    & $BuiltExecutable --build-self-test *> $SelfTestLog
-    if ($LASTEXITCODE -ne 0) {
+    try {
+        $ErrorActionPreference = 'Continue'
+        & $BuiltExecutable --build-self-test *> $SelfTestLog
+        $SelfTestExitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $PreviousPreference
+    }
+    if ($SelfTestExitCode -ne 0) {
         Get-Content -LiteralPath $SelfTestLog -Tail 40
         throw "O diagnostico do executavel falhou. Consulte $SelfTestLog"
     }

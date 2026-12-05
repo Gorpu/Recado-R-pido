@@ -7,7 +7,7 @@ class Navegador:
 
     def ferramenta(self):
         if self._web_tool is None:
-            from combraca.app.infrastructure.web_tool import WebTool
+            from .web_tool import WebTool
             self._web_tool = WebTool
         return self._web_tool
 

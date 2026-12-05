@@ -4,6 +4,7 @@ from contextvars import ContextVar
 
 
 login_remoto = ContextVar('combraca_login_remoto', default=None)
+perfil_remoto = ContextVar('combraca_perfil_remoto', default=None)
 
 
 @contextmanager
@@ -13,3 +14,12 @@ def acompanhar_login(callback, timeout=300):
         yield
     finally:
         login_remoto.reset(token)
+
+
+@contextmanager
+def acompanhar_perfil(callback):
+    token = perfil_remoto.set(callback)
+    try:
+        yield
+    finally:
+        perfil_remoto.reset(token)

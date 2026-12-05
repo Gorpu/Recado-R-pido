@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 from typing import Any
-from app.runtime_paths import config_path
+from ..runtime_paths import config_path
 
 class ReadConfig:
 
@@ -26,11 +26,15 @@ class ReadConfig:
         """Resolve caminhos relativos a pasta do config, inclusive no executavel."""
         settings = ReadConfig.yaml_to_dict() if settings is None else settings
 
-        def path_value(key, default=''):
-            value = settings.get(key) or default
+        def path_value(key):
+            value = settings.get(key)
             if isinstance(value, dict):
                 platform_name = 'windows' if sys.platform.startswith('win') else 'linux'
-                value = value.get(platform_name, default)
+                value = value.get(platform_name, value.get('path'))
+            if isinstance(value, dict):
+                value = value.get('path')
+            if value is None:
+                return None
             if not isinstance(value, str):
                 raise ValueError(f'{key} deve ser um caminho em texto ou um mapa por sistema no config.yaml.')
             if not value.strip():

@@ -3,7 +3,7 @@
   "info": {
     "title": "Combraca API",
     "version": "1.0.0",
-    "description": "Transporte de mensagens e documentos pelo WhatsApp. A documentação é pública. As operações exigem Bearer somente quando o servidor tem token configurado. Após HTTP 202 ou 428, consulte GET /envios/{request_id}; o envio original continua após o login, sem novo POST. O estado é temporário, mantido em memória e removido após dez minutos da conclusão na próxima abertura de envio."
+    "description": "Transporte de mensagens e documentos pelo WhatsApp, acompanhamento do painel e operações de banco. A documentação é pública. As rotas /database exigem Bearer token; as demais operações aceitam Bearer quando o servidor configura token. As rotas /v2 permitem selecionar o banco por headers, sem expor credenciais na resposta. Após HTTP 202 ou 428, consulte GET /envios/{request_id}; o envio original continua após o login, sem novo POST."
   },
   "servers": [
     {
@@ -16,6 +16,200 @@
     }
   ],
   "paths": {
+    "/painel/login": {
+      "post": {
+        "tags": ["Painel"],
+        "summary": "Iniciar sessão do painel",
+        "description": "Valida as credenciais e inicia uma sessão do painel. Não retorna detalhes de implementação de autenticação.",
+        "operationId": "painelLogin",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CredenciaisLogin"}}}
+        },
+        "responses": {
+          "200": {"description": "Sessão iniciada.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UsuarioSessao"}}}},
+          "400": {"description": "Usuário e senha são obrigatórios.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Erro"}}}},
+          "401": {"description": "Credenciais inválidas.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Erro"}}}}
+        }
+      }
+    },
+    "/painel/logout": {
+      "post": {
+        "tags": ["Painel"],
+        "summary": "Encerrar sessão do painel",
+        "operationId": "painelLogout",
+        "security": [],
+        "responses": {"200": {"description": "Sessão encerrada."}}
+      }
+    },
+    "/painel/usuario": {
+      "get": {
+        "tags": ["Painel"],
+        "summary": "Consultar usuário da sessão atual",
+        "description": "Também aceita X-Login-User e X-Login-Password para autenticação programática.",
+        "operationId": "painelUsuarioAtual",
+        "security": [],
+        "parameters": [{"$ref": "#/components/parameters/LoginUser"}, {"$ref": "#/components/parameters/LoginPassword"}],
+        "responses": {
+          "200": {"description": "Usuário autenticado.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UsuarioSessao"}}}},
+          "401": {"description": "Sessão ausente ou credenciais inválidas.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Erro"}}}}
+        }
+      }
+    },
+    "/painel.html": {
+      "get": {
+        "tags": ["Painel"],
+        "summary": "Abrir painel de envios",
+        "description": "Página e dados do painel carregam automaticamente sem token.",
+        "operationId": "painelHtml",
+        "security": [],
+        "responses": {"200": {"description": "Painel HTML."}}
+      }
+    },
+    "/painel/assets/{filename}": {
+      "get": {
+        "tags": ["Painel"],
+        "summary": "Carregar imagem de etapa do painel",
+        "operationId": "painelAsset",
+        "security": [],
+        "parameters": [{"name": "filename", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {"200": {"description": "Arquivo de imagem do painel."}, "404": {"description": "Imagem não encontrada."}}
+      }
+    },
+    "/painel/estado": {
+      "get": {
+        "tags": ["Painel"],
+        "summary": "Carregar perfil e envios recentes",
+        "description": "Pode usar sessão do painel ou os headers X-Login-User e X-Login-Password para autenticação programática.",
+        "operationId": "painelEstado",
+        "security": [],
+        "parameters": [{"$ref": "#/components/parameters/LoginUser"}, {"$ref": "#/components/parameters/LoginPassword"}],
+        "responses": {"200": {"description": "Snapshot inicial da fila e perfil."}, "503": {"description": "Limite de disponibilidade ou erro do serviço."}}
+      }
+    },
+    "/painel/eventos": {
+      "get": {
+        "tags": ["Painel"],
+        "summary": "Receber eventos em tempo real via Server-Sent Events",
+        "description": "Conexão HTTP persistente com heartbeat; não consulta o banco periodicamente. Pode usar sessão ou os headers X-Login-User e X-Login-Password.",
+        "operationId": "painelEventos",
+        "security": [],
+        "parameters": [{"$ref": "#/components/parameters/LoginUser"}, {"$ref": "#/components/parameters/LoginPassword"}],
+        "responses": {"200": {"description": "Fluxo text/event-stream."}, "503": {"description": "Limite de conexões atingido."}}
+      }
+    },
+    "/v2/health": {
+      "get": {
+        "tags": ["Servidor", "v2"],
+        "summary": "Verificar a API v2",
+        "operationId": "healthV2",
+        "responses": {"200": {"description": "Servidor disponível."}, "401": {"description": "Bearer token ausente ou inválido quando configurado."}}
+      }
+    },
+    "/v2/mensagens": {
+      "post": {
+        "tags": ["Envios", "v2"],
+        "summary": "Enviar mensagem usando configuração de banco por requisição",
+        "description": "Os headers X-Database-* são opcionais quando há banco padrão configurado. X-Window-Time define o tempo esperado em segundos. Não repita o POST após timeout.",
+        "operationId": "enviarMensagemV2",
+        "parameters": [
+          {"$ref": "#/components/parameters/DatabaseHost"}, {"$ref": "#/components/parameters/DatabasePort"},
+          {"$ref": "#/components/parameters/DatabaseUser"}, {"$ref": "#/components/parameters/DatabasePassword"},
+          {"$ref": "#/components/parameters/DatabaseName"}, {"$ref": "#/components/parameters/WindowTime"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Mensagem"}}}},
+        "responses": {
+          "200": {"description": "Envio confirmado.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envio"}}}},
+          "202": {"description": "Envio em andamento."}, "428": {"description": "Aguardando login do WhatsApp."},
+          "400": {"description": "Payload ou headers inválidos.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Erro"}}}},
+          "401": {"description": "Bearer token ausente ou inválido quando configurado."}
+        }
+      }
+    },
+    "/v2/documentos": {
+      "post": {
+        "tags": ["Envios", "v2"],
+        "summary": "Enviar documento usando configuração de banco por requisição",
+        "description": "Os headers X-Database-* são opcionais quando há banco padrão configurado. X-Window-Time define o tempo esperado em segundos.",
+        "operationId": "enviarDocumentoV2",
+        "parameters": [
+          {"$ref": "#/components/parameters/DatabaseHost"}, {"$ref": "#/components/parameters/DatabasePort"},
+          {"$ref": "#/components/parameters/DatabaseUser"}, {"$ref": "#/components/parameters/DatabasePassword"},
+          {"$ref": "#/components/parameters/DatabaseName"}, {"$ref": "#/components/parameters/WindowTime"}
+        ],
+        "requestBody": {"required": true, "content": {"multipart/form-data": {"schema": {"$ref": "#/components/schemas/Documento"}}}},
+        "responses": {
+          "200": {"description": "Envio confirmado."}, "202": {"description": "Envio em andamento."},
+          "428": {"description": "Aguardando login do WhatsApp."},
+          "400": {"description": "Formulário ou headers inválidos.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Erro"}}}},
+          "401": {"description": "Bearer token ausente ou inválido quando configurado."}
+        }
+      }
+    },
+    "/v2/envios/{identifier}": {
+      "get": {
+        "tags": ["Envios", "v2"],
+        "summary": "Consultar o estado de um envio v2",
+        "operationId": "consultarEnvioV2",
+        "parameters": [
+          {"name": "identifier", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"$ref": "#/components/parameters/DatabaseHost"}, {"$ref": "#/components/parameters/DatabasePort"},
+          {"$ref": "#/components/parameters/DatabaseUser"}, {"$ref": "#/components/parameters/DatabasePassword"},
+          {"$ref": "#/components/parameters/DatabaseName"}
+        ],
+        "responses": {"200": {"description": "Estado atual do envio.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Envio"}}}}, "400": {"description": "Headers inválidos."}, "404": {"description": "Envio não encontrado."}}
+      }
+    },
+    "/v2/database/test": {
+      "post": {
+        "tags": ["Banco de dados", "v2"],
+        "summary": "Testar conexão com banco selecionado pelos headers",
+        "description": "Envie todos os cinco headers de banco. Hosts localhost e loopback exigem que a conexão à API venha de um endereço loopback. Endereços não especificados são recusados. A resposta confirma apenas o nome do banco e nunca ecoa as credenciais.",
+        "operationId": "testarDatabaseV2",
+        "parameters": [
+          {"name": "X-Database-Host", "in": "header", "required": true, "schema": {"type": "string"}},
+          {"name": "X-Database-Port", "in": "header", "required": true, "schema": {"type": "integer", "minimum": 1, "maximum": 65535}},
+          {"name": "X-Database-User", "in": "header", "required": true, "schema": {"type": "string"}},
+          {"name": "X-Database-Password", "in": "header", "required": true, "schema": {"type": "string", "format": "password"}},
+          {"name": "X-Database-Name", "in": "header", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "Conexão bem-sucedida; não retorna host, usuário ou senha."},
+          "400": {"description": "Headers ausentes/inválidos ou host local recusado.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Erro"}}}},
+          "401": {"description": "Bearer token ausente ou inválido quando configurado."}
+        }
+      }
+    },
+    "/v2/database/{resource}": {
+      "parameters": [
+        {"name": "resource", "in": "path", "required": true, "schema": {"type": "string", "enum": ["boletos", "fornecedores", "mensagens", "notificacoes"]}},
+        {"$ref": "#/components/parameters/DatabaseHost"}, {"$ref": "#/components/parameters/DatabasePort"},
+        {"$ref": "#/components/parameters/DatabaseUser"}, {"$ref": "#/components/parameters/DatabasePassword"},
+        {"$ref": "#/components/parameters/DatabaseName"}
+      ],
+      "get": {
+        "tags": ["Banco de dados", "v2"], "summary": "Listar registros no banco escolhido", "operationId": "listarDatabaseV2",
+        "responses": {"200": {"description": "Lista do recurso."}, "400": {"description": "Headers inválidos."}, "404": {"description": "Recurso não encontrado."}}
+      },
+      "post": {
+        "tags": ["Banco de dados", "v2"], "summary": "Criar registro no banco escolhido", "operationId": "criarDatabaseV2",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DatabaseEntity"}}}},
+        "responses": {"201": {"description": "Registro criado."}, "400": {"description": "Payload ou headers inválidos."}, "404": {"description": "Recurso não encontrado."}}
+      }
+    },
+    "/v2/database/{resource}/{identifier}": {
+      "parameters": [
+        {"name": "resource", "in": "path", "required": true, "schema": {"type": "string", "enum": ["boletos", "fornecedores", "mensagens", "notificacoes"]}},
+        {"name": "identifier", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}},
+        {"$ref": "#/components/parameters/DatabaseHost"}, {"$ref": "#/components/parameters/DatabasePort"},
+        {"$ref": "#/components/parameters/DatabaseUser"}, {"$ref": "#/components/parameters/DatabasePassword"},
+        {"$ref": "#/components/parameters/DatabaseName"}
+      ],
+      "get": {"tags": ["Banco de dados", "v2"], "summary": "Buscar registro por ID no banco escolhido", "operationId": "buscarDatabaseV2", "responses": {"200": {"description": "Registro encontrado."}, "400": {"description": "Headers inválidos."}, "404": {"description": "Registro não encontrado."}}},
+      "put": {"tags": ["Banco de dados", "v2"], "summary": "Atualizar registro no banco escolhido", "operationId": "atualizarDatabaseV2", "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DatabaseEntity"}}}}, "responses": {"200": {"description": "Registro atualizado."}, "400": {"description": "Payload ou headers inválidos."}, "404": {"description": "Registro não encontrado."}}},
+      "delete": {"tags": ["Banco de dados", "v2"], "summary": "Excluir registro no banco escolhido", "operationId": "excluirDatabaseV2", "responses": {"200": {"description": "Resultado da exclusão."}, "400": {"description": "Headers inválidos ou exclusão impedida."}, "404": {"description": "Registro não encontrado."}}}
+    },
     "/health": {
       "get": {
         "tags": [
@@ -227,8 +421,8 @@
               }
             }
           },
-          "409": {
-            "description": "Há um envio em andamento.",
+          "429": {
+            "description": "A fila de envios atingiu o limite configurado.",
             "headers": {
               "Cache-Control": {
                 "schema": {
@@ -429,8 +623,8 @@
               }
             }
           },
-          "409": {
-            "description": "Há um envio em andamento.",
+          "429": {
+            "description": "A fila de envios atingiu o limite configurado.",
             "headers": {
               "Cache-Control": {
                 "schema": {
@@ -652,17 +846,120 @@
           }
         }
       }
+    },
+    "/database/{resource}": {
+      "parameters": [
+        {
+          "name": "resource",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": ["boletos", "fornecedores", "mensagens", "notificacoes"]
+          }
+        }
+      ],
+      "get": {
+        "tags": ["Banco de dados"],
+        "summary": "Listar entidades (findAll)",
+        "operationId": "databaseFindAll",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {"description": "Lista de entidades."},
+          "401": {"description": "Bearer token inválido."},
+          "503": {"description": "Configure combraca_api.token."}
+        }
+      },
+      "post": {
+        "tags": ["Banco de dados"],
+        "summary": "Criar entidade",
+        "operationId": "databaseCreate",
+        "security": [{"bearerAuth": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DatabaseEntity"}}}
+        },
+        "responses": {
+          "201": {"description": "Entidade criada."},
+          "400": {"description": "Payload inválido."},
+          "401": {"description": "Bearer token inválido."},
+          "503": {"description": "Configure combraca_api.token."}
+        }
+      }
+    },
+    "/database/{resource}/{identifier}": {
+      "parameters": [
+        {
+          "name": "resource",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "enum": ["boletos", "fornecedores", "mensagens", "notificacoes"]}
+        },
+        {"name": "identifier", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}
+      ],
+      "get": {
+        "tags": ["Banco de dados"],
+        "summary": "Buscar entidade por ID (findById)",
+        "operationId": "databaseFindById",
+        "security": [{"bearerAuth": []}],
+        "responses": {"200": {"description": "Entidade encontrada."}, "404": {"description": "Não encontrada."}, "401": {"description": "Bearer token inválido."}, "503": {"description": "Configure combraca_api.token."}}
+      },
+      "put": {
+        "tags": ["Banco de dados"],
+        "summary": "Atualizar entidade",
+        "operationId": "databaseUpdate",
+        "security": [{"bearerAuth": []}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DatabaseEntity"}}}},
+        "responses": {"200": {"description": "Entidade atualizada."}, "400": {"description": "Payload inválido."}, "404": {"description": "Não encontrada."}, "401": {"description": "Bearer token inválido."}, "503": {"description": "Configure combraca_api.token."}}
+      },
+      "delete": {
+        "tags": ["Banco de dados"],
+        "summary": "Excluir entidade",
+        "operationId": "databaseDelete",
+        "security": [{"bearerAuth": []}],
+        "responses": {"200": {"description": "Entidade excluída."}, "400": {"description": "Exclusão impedida por vínculos."}, "404": {"description": "Não encontrada."}, "401": {"description": "Bearer token inválido."}, "503": {"description": "Configure combraca_api.token."}}
+      }
     }
   },
   "components": {
+    "parameters": {
+      "DatabaseHost": {"name": "X-Database-Host", "in": "header", "required": false, "description": "Host do banco. Opcional quando existe banco padrão configurado; endereços locais são recusados.", "schema": {"type": "string"}},
+      "DatabasePort": {"name": "X-Database-Port", "in": "header", "required": false, "schema": {"type": "integer", "minimum": 1, "maximum": 65535}},
+      "DatabaseUser": {"name": "X-Database-User", "in": "header", "required": false, "schema": {"type": "string"}},
+      "DatabasePassword": {"name": "X-Database-Password", "in": "header", "required": false, "schema": {"type": "string", "format": "password"}},
+      "DatabaseName": {"name": "X-Database-Name", "in": "header", "required": false, "schema": {"type": "string"}},
+      "WindowTime": {"name": "X-Window-Time", "in": "header", "required": false, "description": "Tempo estimado em segundos para o envio/painel; deve ser maior ou igual a zero.", "schema": {"type": "number", "minimum": 0}},
+      "LoginUser": {"name": "X-Login-User", "in": "header", "required": false, "schema": {"type": "string"}},
+      "LoginPassword": {"name": "X-Login-Password", "in": "header", "required": false, "schema": {"type": "string", "format": "password"}}
+    },
     "securitySchemes": {
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Obrigatório somente quando combraca_api.token estiver configurado."
+        "description": "Obrigatório nas rotas /database. Também protege as demais operações quando combraca_api.token estiver configurado."
       }
     },
     "schemas": {
+      "CredenciaisLogin": {
+        "type": "object",
+        "required": ["codigo", "senha"],
+        "properties": {
+          "codigo": {"type": "string", "description": "Identificador do usuário."},
+          "senha": {"type": "string", "format": "password", "writeOnly": true}
+        }
+      },
+      "UsuarioSessao": {
+        "type": "object",
+        "properties": {
+          "usuario": {
+            "type": "object",
+            "properties": {
+              "id": {"type": "integer"}, "nome": {"type": "string"},
+              "numero_aceso": {"type": "integer"}, "nivel_acesso": {"type": "string"}
+            }
+          }
+        }
+      },
       "Erro": {
         "type": "object",
         "required": [
@@ -684,6 +981,7 @@
           "status": {
             "type": "string",
             "enum": [
+              "fila",
               "enviando",
               "aguardando_login",
               "concluido",
@@ -702,6 +1000,11 @@
           }
         }
       },
+      "DatabaseEntity": {
+        "type": "object",
+        "description": "Campos variam por recurso: boletos usa id_entidade, numero_doc, valor_documento, data_vencimento, data_emissao, status, chave_boleto, pix_qr, instituicao, enviar_whatsapp e enviado; fornecedores usa nome, apelido, referencia, telefone, cnpj_cpf, banco, agencia, tipo_entidade e endereco; mensagens usa titulo, mensagem e tipo_mensagem; notificacoes usa id_fornecedor, nome, mensagem_id, enviar_mensagem, status e falhou. IDs de boleto/fornecedor/mensagem são gerados; notificacoes usa id_fornecedor como chave.",
+        "additionalProperties": true
+      },
       "Mensagem": {
         "type": "object",
         "required": [
@@ -719,6 +1022,11 @@
             "type": "string",
             "minLength": 1,
             "example": "Ana"
+          },
+          "id_entidade": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "ID opcional do fornecedor/entidade no ERP, salvo no histórico do envio."
           },
           "wait_time": {
             "type": "number",
@@ -756,6 +1064,11 @@
             "type": "string",
             "minLength": 1,
             "example": "Ana"
+          },
+          "id_entidade": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "ID opcional do fornecedor/entidade no ERP, salvo no histórico do envio."
           },
           "wait_time": {
             "type": "number",

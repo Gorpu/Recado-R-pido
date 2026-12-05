@@ -2,12 +2,13 @@ from urllib.parse import quote
 from contextlib import contextmanager
 import re
 from playwright.sync_api import sync_playwright
-from combraca.app.infrastructure.save_logs import SaveLogs as save_logs
+from .save_logs import SaveLogs as save_logs
 import time
 import os
 from pathlib import Path
-from combraca.app.config.read_config import ReadConfig
-from combraca.app.infrastructure.login import login_remoto
+from ..config.read_config import ReadConfig
+from .login import login_remoto, perfil_remoto
+import base64
 
 
 class WhatsAppLoginRequired(RuntimeError):
@@ -96,10 +97,37 @@ class WebTool:
                             raise
                         headless = False
                         continue
+                    WebTool._reportar_perfil(page)
                     yield page
                     return
                 finally:
                     context.close()
+
+    @staticmethod
+    def _reportar_perfil(page):
+        callback = perfil_remoto.get()
+        if callback is not None:
+            WebTool._capturar_perfil(page, callback)
+
+    @staticmethod
+    def _capturar_perfil(page, callback):
+        try:
+            avatar = page.locator('#side header img').first
+            if avatar.count():
+                WebTool._enviar_perfil(avatar, page, callback)
+        except Exception:
+            return
+
+    @staticmethod
+    def _enviar_perfil(avatar, page, callback):
+        image = base64.b64encode(avatar.screenshot(timeout=2000)).decode('ascii')
+        name = WebTool._nome_perfil(page)
+        callback({'name': name, 'avatar': f'data:image/png;base64,{image}'})
+
+    @staticmethod
+    def _nome_perfil(page):
+        header = page.locator('#side header').first
+        return header.get_attribute('aria-label') or 'Perfil do WhatsApp'
 
     @staticmethod
     def abrir_conversa(page, phone_no, wait_time=30, message=None):
@@ -222,7 +250,7 @@ class WebTool:
         return arquivos
 
     @staticmethod
-    def enviar_arquivos_conversa(page, caminhos, wait_time=30):
+    def enviar_arquivos_conversa(page, caminhos, wait_time=30, progress_callback=None):
         """Anexa documentos na conversa aberta e confirma a prévia de envio.
 
         Serve tanto para boleto quanto para Pix, sem conhecer o conteúdo do PDF.
@@ -253,16 +281,24 @@ class WebTool:
             f'{seletor.strip()}:not(#main footer *)' for seletor in seletores.split(',')
         )).last
         enviar.wait_for(state='visible', timeout=timeout)
+        WebTool._reportar_etapa(progress_callback, 'enviando')
         enviar.click(timeout=timeout)
         enviar.wait_for(state='hidden', timeout=max(30000, timeout))
 
     @staticmethod
-    def sender_to_whatsapp_messager(phone_no: str, message: str, contact_name: str, wait_time: float = 10, window_time=5, headless=False, show_logs=True):
+    def _reportar_etapa(callback, stage):
+        if callback:
+            callback(stage)
+
+    @staticmethod
+    def sender_to_whatsapp_messager(phone_no: str, message: str, contact_name: str, wait_time: float = 10, window_time=5, headless=False, show_logs=True, progress_callback=None):
         try:
             with WebTool.abrir_whatsapp(headless=headless) as page:
+                WebTool._reportar_etapa(progress_callback, 'abrindo_conversa')
                 WebTool.abrir_conversa(page, phone_no, wait_time, message)
                 botao_enviar = page.get_by_role('button', name=re.compile(r'^(Enviar|Send)$')).last
                 botao_enviar.wait_for(state='visible', timeout=max(10000, int(wait_time * 1000)))
+                WebTool._reportar_etapa(progress_callback, 'enviando')
                 botao_enviar.click()
 
                 time.sleep(window_time)
@@ -284,13 +320,15 @@ class WebTool:
         window_time: float = 5,
         headless: bool = False,
         show_logs: bool = True,
+        progress_callback=None,
     ) -> bool:
         try:
             if not os.path.isfile(document_path):
                 raise FileNotFoundError(document_path)
+            WebTool._reportar_etapa(progress_callback, 'abrindo_conversa')
             with WebTool.abrir_whatsapp(headless=headless) as page:
                 WebTool.abrir_conversa(page, phone_no, wait_time)
-                WebTool.enviar_arquivos_conversa(page, document_path, wait_time)
+                WebTool.enviar_arquivos_conversa(page, document_path, wait_time, progress_callback)
                 time.sleep(window_time)
             return True
         except Exception as error:
