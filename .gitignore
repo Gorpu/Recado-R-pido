@@ -1,1 +1,13 @@
 *__pycache__
+output/
+
+# Configuração local do Combraca e dados de execução
+/config.yaml
+/home/
+
+# Configuração local de ferramentas e do editor
+/.gitconfig
+/.mcp.json
+/.idea
+/.vscode/
+/.ripgreprc
