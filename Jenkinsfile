@@ -1,6 +1,6 @@
 pipeline {
     // O agente precisa de Git, Bash, Python 3.11+ com venv e binutils.
-    agent { label 'linux' }
+    agent { label 'linux-debian' }
 
     options {
         skipDefaultCheckout()
